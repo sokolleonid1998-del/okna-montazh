@@ -2,7 +2,7 @@
 /* «Сокол» — калькулятор откосов и подоконника для монтажников окон ПВХ.
    MVP, шаг 1: все данные хранятся только в этом телефоне (localStorage). */
 {
-const VERSION='1.0.0';
+const VERSION='1.1.0';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rub=n=>Math.round(n||0).toLocaleString('ru-RU')+' ₽';
@@ -14,64 +14,88 @@ const plural=(n,a,b,c)=>{const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&
 
 /* ---------- прайс ---------- */
 const DEF={
- sandwich:2900,sandwich_w:1500,sandwich_l:3000,
- pvc:2400,pvc_w:1500,pvc_l:3000,
- gkl:520,gkl_w:1200,gkl_l:2500,
- start:120,fprof:180,nal:210,whip:3000,
+ sandwich_m:350,pvc_m:300,gkl_m:120,            // материал откоса, ₽ за п.м.
+ start:120,fprof:180,nal:210,whip:3000,         // профиль, ₽ за хлыст; длина хлыста, мм
+ z_edge:50,z_start:50,                          // запасы на подрезку, мм
  sill_w:1900,sill_oak:2600,sill_stone:5200,caps:150,
  foam:650,sealant:350,screw:2,
  w_slope:650,w_sill:700,w_demount:500,w_trip:800,
  mode:'pct',markup:30,meter:900};
 const P=Object.assign({},DEF,load('sokol-price')||{});
 const PR=Object.assign({name:'',phone:'',city:'',sign:'Монтаж откосов и подоконников под ключ'},load('sokol-profile')||{});
-const MATN={sandwich:'Сэндвич-панель 10 мм',pvc:'ПВХ лист 8 мм',gkl:'ГКЛ влагостойкий'};
-const mat=k=>({n:MATN[k],w:+P[k+'_w']||1500,l:+P[k+'_l']||3000});
+const MATN={sandwich:'Сэндвич-панель 10 мм',pvc:'ПВХ панель 8 мм',gkl:'ГКЛ влагостойкий'};
 const SILL={sill_w:'ПВХ белый матовый',sill_oak:'ПВХ «Золотой дуб»',sill_stone:'Искусственный камень'};
 const GROUPS=[
- ['Профиль и наличник',[['start','Стартовый профиль','₽/хлыст'],['fprof','F-профиль','₽/хлыст'],['nal','Наличник ПВХ 60 мм','₽/хлыст'],['whip','Длина хлыста','мм']]],
+ ['Материал откосов',[['sandwich_m','Сэндвич-панель 10 мм','₽/п.м.'],['pvc_m','ПВХ панель 8 мм','₽/п.м.'],['gkl_m','ГКЛ влагостойкий','₽/п.м.']]],
+ ['Профиль и наличник',[['start','Стартовый профиль','₽/хлыст'],['fprof','F-профиль','₽/хлыст'],['nal','Наличник ПВХ','₽/хлыст'],['whip','Длина хлыста','мм']]],
+ ['Запасы на подрезку (по умолчанию)',[['z_edge','Наличник / F-профиль, на каждую сторону','мм'],['z_start','Стартовый, на каждый торец вертик. откоса','мм']]],
  ['Подоконники',[['sill_w','ПВХ белый матовый','₽/м²'],['sill_oak','ПВХ «Золотой дуб»','₽/м²'],['sill_stone','Искусственный камень','₽/м²'],['caps','Заглушки, пара','₽/компл.']]],
  ['Расходники',[['foam','Пена монтажная','₽/балл.'],['sealant','Герметик белый','₽/туба'],['screw','Саморез','₽/шт']]],
- ['Мои работы',[['w_slope','Монтаж откосов','₽/п.м.'],['w_sill','Установка подоконника','₽/п.м.'],['w_demount','Демонтаж старых откосов','₽/окно'],['w_trip','Выезд','₽']]]];
+ ['Мои работы',[['w_slope','Монтаж откосов','₽/п.м.'],['w_sill','Установка подоконника','₽/п.м.'],['w_demount','Демонтаж старых откосов','₽/проём'],['w_trip','Выезд','₽']]]];
 
 const ph=k=>`<span class="ph">${ART[k]||''}</span>`;
 
 /* ---------- расчёт ---------- */
-/* Раскрой отрезков по хлыстам/листам длиной L: сначала самые длинные, каждый кладём в первый подходящий остаток. */
+/* Раскрой отрезков по хлыстам длиной L: сначала самые длинные, каждый кладём в первый подходящий остаток. */
 const pack=(pcs,L)=>{const b=[];pcs.filter(p=>p>0).flatMap(p=>{const a=[];while(p>L){a.push(L);p-=L}if(p>0)a.push(p);return a}).sort((x,y)=>y-x).forEach(p=>{const i=b.findIndex(r=>r>=p);i<0?b.push(L-p):b[i]-=p});return b.length};
 
-const SDEF={w:1400,h:1400,d:400,q:1,mat:'sandwich',edge:'fprof',sill:'1',sm:'sill_w',sd:450,ov:50,dem:'0',trip:'1',client:''};
-const S=Object.assign({},SDEF,load('sokol-calc')||{});
+/* type: win — окно, bal — балконный блок (окно + дверь, верх на одном уровне)
+   what: both — откосы 3 стороны + подоконник, s3 — только откосы 3 стороны, s4 — откосы 4 стороны (окно), sill — только подоконник */
+const newS=()=>({type:'win',w:1400,h:1400,ww:1200,wh:1400,dw:700,dh:2100,door:'r',d:400,q:1,what:'both',
+ mat:'sandwich',edge:'fprof',sm:'sill_w',sd:450,ov:50,zEdge:+P.z_edge,zStart:+P.z_start,dem:'0',trip:'1',client:''});
+const S=Object.assign(newS(),load('sokol-calc')||{});
+if(S.sill!==undefined){if(!load('sokol-calc').what)S.what=S.sill==='1'?'both':'s4';delete S.sill}   // старый формат
+
+/* Стороны откосов одного проёма, мм. vert — вертикальные (у них торцы под стартовый профиль). */
+function sides(s){
+ const bal=s.type==='bal';
+ if(bal){const ww=+s.ww||0,wh=+s.wh||0,dw=+s.dw||0,dh=+s.dh||0;
+  return {top:[ww+dw],vert:[wh,dh,Math.max(0,dh-wh)],bottom:[],sillW:ww,sillOv:1,
+   label:`Балконный блок: окно ${ww}×${wh}, дверь ${dw}×${dh}`}}
+ const w=+s.w||0,h=+s.h||0;
+ return {top:[w],vert:[h,h],bottom:s.what==='s4'?[w]:[],sillW:w,sillOv:2,label:`Окно ${w}×${h}`};
+}
+const whatOk=s=>s.type==='bal'&&s.what==='s4'?'s3':s.what;
 
 function calcSlopes(s){
- const W=+s.w||0,H=+s.h||0,D=+s.d||0,Q=Math.max(1,Math.round(+s.q||1)),m=mat(s.mat),sill=s.sill==='1',WH=+P.whip||3000;
- const one=[H,H,W].concat(sill?[]:[W]);              // левый, правый, верхний (+ нижний, если без подоконника)
- const pcs=Array(Q).fill(one).flat();
- const len=pcs.reduce((a,b)=>a+b,0)/1000, area=len*D/1000;
- const per=Math.max(1,Math.floor(m.w/(D+10)));        // полос с ширины листа, 10 мм на рез
- const strips=pack(pcs,m.l), sheets=D>0?Math.ceil(strips/per):0;
- const rows=[];
- rows.push({k:s.mat,n:`${m.n} (${m.w}×${m.l})`,q:sheets,u:plural(sheets,'лист','листа','листов'),c:sheets*P[s.mat],g:'s'});
- const st=pack(pcs,WH); rows.push({k:'start',n:`Стартовый профиль ${num(WH/1000)} м`,q:st,u:plural(st,'хлыст','хлыста','хлыстов'),c:st*P.start,g:'s'});
- if(s.edge==='fprof'){const e=pack(pcs.map(p=>p+50),WH);rows.push({k:'fprof',n:`F-профиль ${num(WH/1000)} м`,q:e,u:plural(e,'хлыст','хлыста','хлыстов'),c:e*P.fprof,g:'s'})}
- if(s.edge==='nal'){const o=[H+60,H+60,W+120].concat(sill?[]:[W+120]);const e=pack(Array(Q).fill(o).flat(),WH);rows.push({k:'nal',n:`Наличник ПВХ 60 мм, ${num(WH/1000)} м`,q:e,u:plural(e,'хлыст','хлыста','хлыстов'),c:e*P.nal,g:'s'})}
+ const Q=Math.max(1,Math.round(+s.q||1)),D=+s.d||0,WH=+P.whip||3000,what=whatOk(s),sd=sides(s);
+ const slopes=what!=='sill',sill=what==='both'||what==='sill';
+ const ze=Math.max(0,+s.zEdge||0),zs=Math.max(0,+s.zStart||0);
+ const one=slopes?[...sd.top,...sd.vert,...sd.bottom].filter(p=>p>0):[];
+ const vert=slopes?sd.vert.filter(p=>p>0):[];
+ const rep=a=>Array(Q).fill(a).flat();
+ const len=rep(one).reduce((a,b)=>a+b,0)/1000, area=len*D/1000;
+ const rows=[];let whips=0;
+ if(slopes){
+  rows.push({k:s.mat,n:`${MATN[s.mat]}, откос ${D} мм`,q:num(len,2),u:'п.м.',c:len*P[s.mat+'_m'],g:'s'});
+  const stPcs=rep([...sd.top,...sd.bottom].filter(p=>p>0).concat(vert.map(p=>p+2*zs)));
+  const st=pack(stPcs,WH);whips+=st;
+  rows.push({k:'start',n:`Стартовый профиль ${num(WH/1000)} м`,q:st,u:plural(st,'хлыст','хлыста','хлыстов'),c:st*P.start,g:'s',m:stPcs.reduce((a,b)=>a+b,0)/1000});
+  if(s.edge!=='none'){const ePcs=rep(one.map(p=>p+2*ze)),e=pack(ePcs,WH);whips+=e;
+   rows.push({k:s.edge,n:s.edge==='fprof'?`F-профиль ${num(WH/1000)} м`:`Наличник ПВХ ${num(WH/1000)} м`,q:e,u:plural(e,'хлыст','хлыста','хлыстов'),c:e*P[s.edge],g:'s',m:ePcs.reduce((a,b)=>a+b,0)/1000})}
+ }
  let sillLen=0,L=0;
- if(sill){L=W+2*(+s.ov||0);sillLen=L*Q/1000;const m2=L*(+s.sd||0)*Q/1e6;
+ if(sill){L=sd.sillW+sd.sillOv*(+s.ov||0);sillLen=L*Q/1000;const m2=L*(+s.sd||0)*Q/1e6;
   rows.push({k:s.sm,n:`Подоконник ${SILL[s.sm]}, ${L}×${+s.sd||0} мм`,q:Q,u:'шт · '+num(m2,2)+' м²',c:m2*P[s.sm],g:'o'});
   rows.push({k:'caps',n:'Заглушки к подоконнику',q:Q,u:'компл.',c:Q*P.caps,g:'o'})}
- const foam=Math.ceil(Q*.5),seal=Math.ceil(Q*.5),scr=Math.ceil(len/.3);
- rows.push({n:'Пена монтажная',q:foam,u:'балл.',c:foam*P.foam,g:'o'},{n:'Герметик белый',q:seal,u:'туба',c:seal*P.sealant,g:'o'},{n:'Саморезы',q:scr,u:'шт',c:scr*P.screw,g:'o'});
+ const foam=Math.ceil(Q*(slopes?.5:.25)),seal=Math.ceil(Q*.5),scr=slopes?Math.ceil(len/.3):0;
+ rows.push({n:'Пена монтажная',q:foam,u:'балл.',c:foam*P.foam,g:'o'},{n:'Герметик белый',q:seal,u:'туба',c:seal*P.sealant,g:'o'});
+ if(scr)rows.push({n:'Саморезы',q:scr,u:'шт',c:scr*P.screw,g:'o'});
  const cost=sum(rows),sCost=sum(rows.filter(r=>r.g==='s')),oCost=cost-sCost,k=1+(+P.markup||0)/100;
- const matClient=P.mode==='meter'?P.meter*len+oCost*k:cost*k;
- const works=[{n:'Монтаж откосов',q:num(len,2),u:'п.м.',c:len*P.w_slope}];
+ const meter=P.mode==='meter'&&slopes;
+ const matClient=meter?P.meter*len+oCost*k:cost*k;
+ const works=[];
+ if(slopes)works.push({n:'Монтаж откосов',q:num(len,2),u:'п.м.',c:len*P.w_slope});
  if(sill)works.push({n:'Установка подоконника',q:num(sillLen,2),u:'п.м.',c:sillLen*P.w_sill});
- if(s.dem==='1')works.push({n:'Демонтаж старых откосов',q:Q,u:'окно',c:Q*P.w_demount});
+ if(slopes&&s.dem==='1')works.push({n:'Демонтаж старых откосов',q:Q,u:'проём',c:Q*P.w_demount});
  if(s.trip==='1')works.push({n:'Выезд',q:1,u:'',c:+P.w_trip||0});
- const client=P.mode==='meter'
-  ?[{n:`Откосы: ${m.n}${s.edge==='fprof'?', F-профиль':s.edge==='nal'?', наличник':''}`,q:num(len,2),u:'п.м.',c:P.meter*len}].concat(rows.filter(r=>r.g==='o').map(r=>({...r,c:r.c*k})))
+ const client=meter
+  ?[{n:`Откосы: ${MATN[s.mat]}${s.edge==='fprof'?', F-профиль':s.edge==='nal'?', наличник':''}`,q:num(len,2),u:'п.м.',c:P.meter*len}].concat(rows.filter(r=>r.g==='o').map(r=>({...r,c:r.c*k})))
   :rows.map(r=>({...r,c:r.c*k}));
  const ws=sum(works),total=matClient+ws;
- return {rows,works,client,cost,matClient,ws,total,profit:total-cost,len,area,sheets,per,strips,Q,
-  title:`Откосы ${W}×${H}, ${D} мм${Q>1?' × '+Q+' окна':''}${sill?', с подоконником':''}`};
+ const wh={both:'откосы и подоконник',s3:'откосы 3 стороны',s4:'откосы 4 стороны',sill:'подоконник'}[what];
+ return {rows,works,client,cost,matClient,ws,total,profit:total-cost,len,area,whips,sillLen,slopes,sill,Q,
+  title:`${sd.label}${slopes?`, откос ${D} мм`:''}: ${wh}${Q>1?' × '+Q:''}`};
 }
 
 /* ---------- история расчётов ---------- */
@@ -104,18 +128,26 @@ home(){return `
  <div class="tiles"><button class="tile" data-go="slopes">${ART.sill_w.replace('<svg','<svg preserveAspectRatio="xMidYMid slice"')}<b>Откосы и подоконник</b><span class="muted">Листы, профиль, смета</span></button>
  <button class="tile off" data-toast="Калькулятор москитных сеток появится в следующем обновлении">${ART.net.replace('<svg','<svg preserveAspectRatio="xMidYMid slice"')}<span class="badge">скоро</span><b>Москитная сетка</b></button></div>
  ${card('Мои расчёты',HIST.length?`<div class="list">${HIST.map((h,i)=>`<div class="item"><button class="t" data-hist="${i}" style="border:0;background:none;text-align:left;padding:0"><b>${esc(h.client||h.title)}</b><span class="muted">${h.client?esc(h.title)+' · ':''}${dstr(h.ts)}</span></button><span class="r">${rub(h.total)}</span><button class="del" data-hdel="${i}" aria-label="Удалить расчёт">×</button></div>`).join('')}</div>`:'<p class="muted" style="margin:0">Здесь появятся сохранённые расчёты. Нажмите «Откосы и подоконник», посчитайте окно и сохраните.</p>')}
- ${P.markup==DEF.markup&&P.sandwich==DEF.sandwich&&!PR.name?`<div class="card"><h2>Первый запуск</h2><p class="muted" style="margin:0 0 10px">Цены в прайсе примерные. Поставьте свои закупочные цены и стоимость работ, а в профиле — имя и телефон для сметы.</p><div class="btns"><button class="btn alt" data-go="price">Мой прайс</button><button class="btn alt" data-go="profile">Профиль</button></div></div>`:''}`},
-slopes(){const s=S;return `
- <div class="card"><svg class="pic" id="pic" role="img" aria-label="Схема окна с откосами"></svg></div>
- <div class="card"><h2>Окно</h2>
- <div class="grid2">${fld('w','Ширина',s.w,'мм')}${fld('h','Высота',s.h,'мм')}${fld('d','Ширина откоса',s.d,'мм')}${fld('q','Таких окон',s.q,'шт')}</div>
- <span class="lbl">Материал откоса</span>${pics('mat',[['sandwich','Сэндвич 10 мм'],['pvc','ПВХ лист'],['gkl','ГКЛ']],s.mat)}
- <span class="lbl">Наличник / окантовка</span>${pics('edge',[['fprof','F-профиль'],['nal','Наличник 60 мм'],['none','Без наличника','start']],s.edge)}
- <span class="lbl">Подоконник</span>${seg('sill',[['1','Ставим подоконник'],['0','Нет, нижний откос']],s.sill)}
- <div id="sillbox" ${s.sill==='1'?'':'hidden'}>${pics('sm',[['sill_w','ПВХ белый'],['sill_oak','ПВХ дуб'],['sill_stone','Камень']],s.sm)}
- <div class="grid2">${fld('sd','Глубина подоконника',s.sd,'мм')}${fld('ov','Заход с каждой стороны',s.ov,'мм')}</div>
- <p class="note">Заглушки считаются автоматически: 1 комплект на окно.</p></div>
- <span class="lbl">Дополнительно</span>${seg('dem',[['0','Без демонтажа'],['1','Демонтаж старых']],s.dem)}${seg('trip',[['1','Выезд платный'],['0','Без выезда']],s.trip)}
+ ${P.markup==DEF.markup&&P.sandwich_m==DEF.sandwich_m&&!PR.name?`<div class="card"><h2>Первый запуск</h2><p class="muted" style="margin:0 0 10px">Цены в прайсе примерные. Поставьте свои закупочные цены и стоимость работ, а в профиле — имя и телефон для сметы.</p><div class="btns"><button class="btn alt" data-go="price">Мой прайс</button><button class="btn alt" data-go="profile">Профиль</button></div></div>`:''}`},
+slopes(){const s=S,what=whatOk(s),bal=s.type==='bal',sl=what!=='sill',si=what==='both'||what==='sill';return `
+ <div class="card"><svg class="pic" id="pic" role="img" aria-label="Схема проёма с откосами"></svg></div>
+ <div class="card"><h2>Проём</h2>
+ ${seg('type',[['win','Окно'],['bal','Балконный блок']],s.type)}
+ <span class="lbl">Что считаем</span>${seg('what',[['both','Откосы + подоконник'],['s3','Только откосы, 3 стороны']].concat(bal?[]:[['s4','Откосы 4 стороны']]).concat([['sill','Только подоконник']]),what)}
+ ${bal?`<span class="lbl">Окно</span><div class="grid2">${fld('ww','Ширина окна',s.ww,'мм')}${fld('wh','Высота окна',s.wh,'мм')}</div>
+ <span class="lbl">Дверь</span><div class="grid2">${fld('dw','Ширина двери',s.dw,'мм')}${fld('dh','Высота двери',s.dh,'мм')}</div>
+ ${seg('door',[['l','Дверь слева'],['r','Дверь справа']],s.door)}`
+ :`<div class="grid2">${fld('w','Ширина проёма',s.w,'мм')}${fld('h','Высота проёма',s.h,'мм')}</div>`}
+ <div class="grid2">${sl?fld('d','Ширина откоса',s.d,'мм'):''}${fld('q','Таких проёмов',s.q,'шт')}</div>
+ ${sl?`<p class="note">Откосы считаются в размер проёма.</p>
+ <span class="lbl">Материал откоса</span>${pics('mat',[['sandwich','Сэндвич 10 мм'],['pvc','ПВХ панель'],['gkl','ГКЛ']],s.mat)}
+ <span class="lbl">Наличник / окантовка</span>${pics('edge',[['fprof','F-профиль'],['nal','Наличник'],['none','Без наличника','start']],s.edge)}
+ <span class="lbl">Запас на подрезку</span>
+ <div class="grid2">${s.edge!=='none'?fld('zEdge',(s.edge==='nal'?'Наличник':'F-профиль')+', + на каждую сторону',s.zEdge,'мм'):''}${fld('zStart','Стартовый, + на торец вертикального откоса',s.zStart,'мм')}</div>`:''}
+ ${si?`<span class="lbl">Подоконник</span>${pics('sm',[['sill_w','ПВХ белый'],['sill_oak','ПВХ дуб'],['sill_stone','Камень']],s.sm)}
+ <div class="grid2">${fld('sd','Глубина подоконника',s.sd,'мм')}${fld('ov',bal?'Заход в стену (со стороны окна)':'Заход с каждой стороны',s.ov,'мм')}</div>
+ <p class="note">${bal?'Подоконник под окном: ширина окна + заход со стороны стены. ':''}Заглушки: 1 комплект на проём.</p>`:''}
+ <span class="lbl">Дополнительно</span>${sl?seg('dem',[['0','Без демонтажа'],['1','Демонтаж старых']],s.dem):''}${seg('trip',[['1','Выезд платный'],['0','Без выезда']],s.trip)}
  ${fld('client','Клиент или адрес (необязательно)',s.client,'','text')}
  <button class="btn alt w" id="newCalc">Очистить и начать заново</button>
  </div><div id="res"></div>`},
@@ -125,8 +157,7 @@ more(){return card('',`<div class="list menu">${[['price','Мой прайс','�
  +`<p class="note">Все цены и расчёты хранятся только в этом браузере на этом телефоне. Если очистить данные браузера, они пропадут.</p><p class="note">Версия ${VERSION}</p>`},
 price(){return card('Как считать цену материала для клиента',`${seg('mode',[['pct','Наценка %'],['meter','Цена за п.м. откоса']],P.mode)}
  <div class="grid2">${fld('markup','Наценка на материалы',P.markup,'%')}${fld('meter','Материал откоса клиенту',P.meter,'₽/п.м.')}</div>
- <p class="note">«Цена за п.м.» заменяет закупку листов и профиля одной ценой за погонный метр откоса. На подоконник и расходники всё равно идёт наценка %.</p>`)
- +card('Материал откосов',Object.keys(MATN).map(k=>`<span class="lbl">${MATN[k]}</span><div class="grid3">${fld(k,'Цена',P[k],'₽/лист')}${fld(k+'_w','Ширина',P[k+'_w'],'мм')}${fld(k+'_l','Длина',P[k+'_l'],'мм')}</div>`).join(''))
+ <p class="note">«Цена за п.м.» заменяет закупку материала и профиля откоса одной ценой за погонный метр откоса. На подоконник и расходники всё равно идёт наценка %.</p>`)
  +GROUPS.map(([g,items])=>card(g,`<div class="grid2">${items.map(([k,l,u])=>fld(k,l,P[k],u)).join('')}</div>`)).join('')
  +`<p class="note">Цены сохраняются сразу, кнопка «Сохранить» не нужна.</p><button class="btn alt w" id="reset">Вернуть цены по умолчанию</button>`},
 profile(){return card('Эти данные попадут в смету клиенту',`${fld('name','Имя или название',PR.name,'','text')}${fld('phone','Телефон',PR.phone,'','tel')}${fld('city','Город',PR.city,'','text')}${fld('sign','Подпись в смете',PR.sign,'','text')}`)},
@@ -138,9 +169,10 @@ install(){return card('iPhone (Safari)',`<ol class="steps"><li>Откройте 
 function table(rows,head){return `<table>${rows.map(r=>`<tr><td>${esc(r.n)}</td><td>${r.q} ${r.u}</td><td>${rub(r.c)}</td></tr>`).join('')}${head?`<tr class="sum"><td>${head}</td><td></td><td>${rub(sum(rows))}</td></tr>`:''}</table>`}
 function upd(){
  const r=calcSlopes(S);last=r;store('sokol-calc',S);
- const box=$('#sillbox');if(box)box.hidden=S.sill!=='1';
- const k=`<div class="kpis"><div><b>${num(r.len,2)}</b><span>п.м. откосов</span></div><div><b>${num(r.area,2)}</b><span>м² материала</span></div><div><b>${r.sheets}</b><span>${plural(r.sheets,'лист','листа','листов')}</span></div></div>
- <p class="note">Полосы по ${(+S.d||0)+10} мм: ${r.per} шт. с листа, нужно ${r.strips}. Профиль раскроен по хлыстам ${num((+P.whip||3000)/1000)} м.</p>`;
+ const pm=r.rows.filter(x=>x.m).map(x=>`${x.n.replace(/ [\d,]+ м$/,'')}: ${num(x.m,2)} м с запасом`).join('; ');
+ const k=r.slopes?`<div class="kpis"><div><b>${num(r.len,2)}</b><span>п.м. откосов</span></div><div><b>${num(r.area,2)}</b><span>м² откосов</span></div><div><b>${r.whips}</b><span>${plural(r.whips,'хлыст','хлыста','хлыстов')} профиля</span></div></div>
+ <p class="note">${pm}. Раскрой по хлыстам ${num((+P.whip||3000)/1000)} м.</p>`
+ :`<div class="kpis"><div><b>${num(r.sillLen,2)}</b><span>п.м. подоконника</span></div><div><b>${r.Q}</b><span>шт</span></div><div><b>${r.Q}</b><span>компл. заглушек</span></div></div>`;
  const mk=Math.max(0,r.matClient-r.cost),t=r.total||1;
  $('#res').innerHTML=card('Материалы, закупка',k+table(r.rows,'Итого закупка'))
  +`<div class="card est"><h2>Смета клиенту</h2>${table(r.client,'Материалы')}${table(r.works,'Работы')}
@@ -151,26 +183,32 @@ function upd(){
  <div class="btns"><button class="btn alt" id="showEst">Смета клиенту</button><button class="btn" id="saveCalc">Сохранить</button></div></div>`;
  draw();
 }
+/* Схема: вид из комнаты. Откосы — полоса материала по сторонам проёма. */
 function draw(){
  const svg=$('#pic');if(!svg)return;
- const W=Math.max(300,+S.w||0),H=Math.max(300,+S.h||0),dd=Math.max(60,(+S.d||0)*.55),sill=S.sill==='1',ov=+S.ov||0,sh=sill?Math.max(80,(+S.sd||0)*.3):0;
- const pad=W*.06,fs=Math.max(W,H)/16,X0=-dd-ov-pad,Y0=-dd-pad-fs,VW=W+2*dd+2*ov+2*pad,VH=H+dd+(sill?sh+fs*1.6:dd)+2*pad+fs;
- const edge=S.edge==='none'?'':`<rect x="${-dd-W*.03}" y="${-dd-W*.03}" width="${W+2*dd+W*.06}" height="${H+dd+(sill?0:dd)+W*.06}" fill="none" stroke="var(--line)" stroke-width="${W*.03}"/>`;
- const mc={sandwich:'#ffffff',pvc:'#f7f8fa',gkl:'#bfdcc6'}[S.mat];
- const sc={sill_w:'#fbfbfb',sill_oak:'#c8913f',sill_stone:'#e4e0da'}[S.sm];
+ const s=S,what=whatOk(s),sl=what!=='sill',si=what==='both'||what==='sill',bal=s.type==='bal';
+ const mc={sandwich:'#e6ebf1',pvc:'#eef1f5',gkl:'#bfdcc6'}[s.mat],sc={sill_w:'#fbfbfb',sill_oak:'#c8913f',sill_stone:'#e4e0da'}[s.sm];
+ let ww,wh,dw=0,dh=0;
+ if(bal){ww=Math.max(300,+s.ww||0);wh=Math.max(300,+s.wh||0);dw=Math.max(300,+s.dw||0);dh=Math.max(wh,+s.dh||0)}else{ww=Math.max(300,+s.w||0);wh=Math.max(300,+s.h||0)}
+ const W=ww+dw,H=Math.max(wh,dh),dl=bal&&s.door==='l';
+ const X=x=>dl?W-x:x;                                 // зеркалим, если дверь слева
+ const wx0=dl?dw:0,dx0=dl?0:ww;                        // левый край окна и двери
+ const dd=sl?Math.max(60,(+s.d||0)*.5):0,ov=+s.ov||0,sh=si?Math.max(70,(+s.sd||0)*.28):0,fs=Math.max(W,H)/16,sw=W/300;
+ const pad=W*.05+ov,X0=-dd-pad,Y0=-dd-fs*1.6,VW=W+2*dd+2*pad,VH=H+dd+fs*1.6+(si?sh+fs*1.5:0)+fs*.6;
+ let slp='';
+ if(sl){const bot=what==='s4'&&!bal;
+  const path=bal?`M${X(0)},${wh} L${X(0)},0 L${X(W)},0 L${X(W)},${dh} M${X(ww)},${wh} L${X(ww)},${dh}`:`M0,${wh} L0,0 L${ww},0 L${ww},${wh}${bot?' Z':''}`;
+  slp=`<path d="${path}" fill="none" stroke="#9aa6b6" stroke-width="${2*dd+2*sw}" stroke-linejoin="miter"/><path d="${path}" fill="none" stroke="${mc}" stroke-width="${2*dd}" stroke-linejoin="miter"/>`;
+  if(s.edge!=='none')slp=`<path d="${path}" fill="none" stroke="var(--line)" stroke-width="${2*dd+W*.06}" stroke-linejoin="miter"/>`+slp}
+ const frame=(x,w,h,two)=>`<rect x="${x}" y="0" width="${w}" height="${h}" fill="#fff" stroke="#c3cbd6" stroke-width="${W/150}"/>`+(two?`<rect x="${x+w*.06}" y="${w*.06}" width="${w/2-w*.09}" height="${h-w*.12}" fill="#9cc4f0"/><rect x="${x+w/2+w*.03}" y="${w*.06}" width="${w/2-w*.09}" height="${h-w*.12}" fill="#9cc4f0"/>`:`<rect x="${x+w*.1}" y="${w*.1}" width="${w*.8}" height="${h-w*.2}" fill="#9cc4f0"/>`);
+ const sillX=bal?(dl?wx0:wx0-ov):-ov,sillW=bal?ww+ov:ww+2*ov;
  svg.setAttribute('viewBox',`${X0} ${Y0} ${VW} ${VH}`);
- svg.innerHTML=`${edge}
- <polygon points="${-dd},${-dd} 0,0 0,${H} ${-dd},${H+(sill?0:dd)}" fill="${mc}" stroke="#9aa6b6" stroke-width="${W/300}"/>
- <polygon points="${W+dd},${-dd} ${W},0 ${W},${H} ${W+dd},${H+(sill?0:dd)}" fill="${mc}" stroke="#9aa6b6" stroke-width="${W/300}" style="filter:brightness(.92)"/>
- <polygon points="${-dd},${-dd} ${W+dd},${-dd} ${W},0 0,0" fill="${mc}" stroke="#9aa6b6" stroke-width="${W/300}" style="filter:brightness(.86)"/>
- ${sill?'':`<polygon points="0,${H} ${W},${H} ${W+dd},${H+dd} ${-dd},${H+dd}" fill="${mc}" stroke="#9aa6b6" stroke-width="${W/300}"/>`}
- <rect x="0" y="0" width="${W}" height="${H}" fill="#fff" stroke="#c3cbd6" stroke-width="${W/150}"/>
- <rect x="${W*.06}" y="${W*.06}" width="${W/2-W*.09}" height="${H-W*.12}" fill="#9cc4f0"/><rect x="${W/2+W*.03}" y="${W*.06}" width="${W/2-W*.09}" height="${H-W*.12}" fill="#9cc4f0"/>
- ${sill?`<path d="M${-dd-ov},${H} h${W+2*dd+2*ov} v${sh} h${-(W+2*dd+2*ov)}z" fill="${sc}" stroke="#9aa6b6" stroke-width="${W/300}"/>
- <text x="${W/2}" y="${H+sh+fs*1.2}" font-size="${fs*.8}" text-anchor="middle" fill="var(--mute)">подоконник ${(+S.w||0)+2*ov}×${+S.sd||0}</text>`:''}
- <text x="${W/2}" y="${-dd-fs*.35}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="var(--ink)">${+S.w||0} мм</text>
- <text x="${W/2}" y="${H/2}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="#123">${+S.h||0} мм</text>
- <text x="${-dd/2}" y="${H/2}" font-size="${fs*.7}" text-anchor="middle" fill="#456" transform="rotate(-90 ${-dd/2} ${H/2})">откос ${+S.d||0}</text>`;
+ svg.innerHTML=`${slp}${frame(wx0,ww,wh,ww>=900)}${bal?frame(dx0,dw,dh,false):''}
+ ${si?`<rect x="${sillX}" y="${wh}" width="${sillW}" height="${sh}" fill="${sc}" stroke="#9aa6b6" stroke-width="${sw}"/>
+ <text x="${wx0+ww/2}" y="${wh+sh+fs*1.1}" font-size="${fs*.75}" text-anchor="middle" fill="var(--mute)">подоконник ${bal?(+s.ww||0)+ov:(+s.w||0)+2*ov}×${+s.sd||0}</text>`:''}
+ <text x="${W/2}" y="${-dd-fs*.4}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="var(--ink)">${bal?(+s.ww||0)+(+s.dw||0):+s.w||0} мм</text>
+ <text x="${wx0+ww/2}" y="${wh/2}" font-size="${fs*.9}" font-weight="700" text-anchor="middle" fill="#123">${bal?+s.wh||0:+s.h||0}</text>
+ ${bal?`<text x="${dx0+dw/2}" y="${dh/2}" font-size="${fs*.9}" font-weight="700" text-anchor="middle" fill="#123">${+s.dh||0}</text>`:''}`;
 }
 
 /* ---------- смета текстом ---------- */
@@ -203,17 +241,17 @@ document.addEventListener('click',e=>{
  const t=e.target;
  if(t===ov){close();return}
  const tt=t.closest('[data-toast]');if(tt){toast(tt.dataset.toast);return}
- const nw=t.closest('[data-new]');if(nw){close();Object.assign(S,SDEF,{mat:S.mat,edge:S.edge,sm:S.sm});tab='home';stack=['slopes'];render();return}
+ const nw=t.closest('[data-new]');if(nw){close();Object.assign(S,newS(),{type:S.type,what:S.what,mat:S.mat,edge:S.edge,sm:S.sm});tab='home';stack=['slopes'];render();return}
  const g=t.closest('[data-go]');if(g){close();go(g.dataset.go);return}
  const sb=t.closest('.seg[data-k] button,.pics[data-k] button');
  if(sb){const k=sb.parentElement.dataset.k,v=sb.dataset.v;sb.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===sb));
-  const c=view.dataset.calc;if(c==='s'){S[k]=v;upd()}else if(c==='p'){P[k]=v;store('sokol-price',P)}return}
- const hi=t.closest('[data-hist]');if(hi){const h=HIST[+hi.dataset.hist];Object.assign(S,SDEF,h.s);tab='home';stack=['slopes'];render();toast('Расчёт открыт, цены — из текущего прайса');return}
+  const c=view.dataset.calc;if(c==='s'){S[k]=v;if(['type','what','edge'].includes(k)){const y=view.scrollTop;render();view.scrollTop=y}else upd()}else if(c==='p'){P[k]=v;store('sokol-price',P)}return}
+ const hi=t.closest('[data-hist]');if(hi){const h=HIST[+hi.dataset.hist];Object.assign(S,newS(),h.s);tab='home';stack=['slopes'];render();toast('Расчёт открыт, цены — из текущего прайса');return}
  const hd=t.closest('[data-hdel]');if(hd){HIST.splice(+hd.dataset.hdel,1);saveHist();render();toast('Расчёт удалён');return}
  if(t.id==='showEst'){sheetEst();return}
  if(t.id==='estTxt'){sheetText(estText(last),'Смета текстом');return}
  if(t.id==='saveCalc'){HIST.unshift({ts:Date.now(),s:{...S},title:last.title,client:S.client,total:Math.round(last.total),profit:Math.round(last.profit)});HIST.length=Math.min(HIST.length,100);saveHist();toast('Расчёт сохранён в «Мои расчёты»');return}
- if(t.id==='newCalc'){Object.assign(S,SDEF);render();toast('Поля сброшены');return}
+ if(t.id==='newCalc'){Object.assign(S,newS());render();toast('Поля сброшены');return}
  if(t.id==='reset'){if(!confirm('Вернуть все цены по умолчанию? Ваши цены будут заменены.'))return;Object.assign(P,DEF);store('sokol-price',P);render();toast('Цены сброшены');return}
  if(t.id==='copyMsg'){copy($('#msg').value).then(()=>toast('Скопировано, вставьте в любой мессенджер')).catch(()=>toast('Не удалось скопировать, выделите текст вручную'));return}
  if(t.id==='shareMsg'){navigator.share({text:$('#msg').value}).catch(()=>{});return}
