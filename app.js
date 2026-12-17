@@ -2,7 +2,7 @@
 /* «Сокол» — калькуляторы откосов, подоконников и москитных сеток для монтажников окон ПВХ.
    Этап 1: все данные хранятся только в этом телефоне (localStorage). */
 {
-const VERSION='1.4.1';
+const VERSION='1.4.2';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rub=n=>Math.round(n||0).toLocaleString('ru-RU')+' ₽';
@@ -302,13 +302,14 @@ net(){const s=M;return `
  <div class="card"><svg class="pic" id="pic" role="img" aria-label="Схема москитной сетки"></svg><p class="note" style="text-align:center;margin:4px 0 0">Сетки заказываются готовыми${P.net.sup?' у '+esc(P.net.sup):' у поставщика'}, вы их ставите.</p></div>
  ${s.items.map((it,i)=>{const f=byN(P.net.frames,it.frame);return `<div class="card"><div class="mh"><b>Сетка ${i+1}</b>${s.items.length>1?`<button class="del" data-ndel="${i}" aria-label="Удалить сетку">×</button>`:''}</div>
  <div class="grid2">${fld(`items.${i}.w`,'Ширина сетки',it.w,'мм')}${fld(`items.${i}.h`,'Высота сетки',it.h,'мм')}${fld(`items.${i}.q`,'Количество',it.q,'шт')}<div></div></div>
- <details class="kbe"><summary>Размер сетки по размеру рамы (KBE-образные)</summary><div class="grid2">${fld(`items.${i}.fw`,'Ширина рамы',it.fw,'мм')}${fld(`items.${i}.fh`,'Высота рамы',it.fh,'мм')}</div>
- <div class="kb">${[['rama','Рама'],['ri','Рама + импост'],['ii','Импост + импост']].map(([t,l])=>`<button class="btn alt" data-kbe="${i}:${t}">${l}<small>${it.fw&&it.fh?`${(+it.fw)-P.net.kbe[t]}×${(+it.fh)-P.net.kbe.h}`:''}</small></button>`).join('')}</div></details>
  <span class="lbl">Рамка</span>${seg(`items.${i}.frame`,P.net.frames.map(x=>[x.n,esc(x.n)]),it.frame)}
  <span class="lbl">Полотно</span>${seg(`items.${i}.cloth`,P.net.cloths.map(x=>[x.n,esc(x.n)]),it.cloth)}
  ${f.fix?`<span class="lbl">Крепёж</span>${seg(`items.${i}.fast`,P.net.fasts.map(x=>[x.n,esc(x.n)]),it.fast)}`:`<p class="note">Для этой рамки крепёж не считается отдельно.</p>`}
  <p class="note" id="nu-${i}"></p></div>`}).join('')}
  <button class="btn w" id="addNet">+ Добавить сетку другого размера</button>
+ <div class="card" style="margin-top:12px"><h2>Размер сетки по размеру рамы</h2><p class="note" style="margin-top:0">KBE-образные. Впишите размер рамы и нажмите нужный вариант — сетка добавится в список.</p>
+ <div class="grid2">${fld('fw','Ширина рамы',s.fw||'','мм')}${fld('fh','Высота рамы',s.fh||'','мм')}</div>
+ <div class="kb">${[['rama','Рама'],['ri','Рама + импост'],['ii','Импост + импост']].map(([t,l])=>`<button class="btn alt" data-kbe="${t}">${l}<small></small></button>`).join('')}</div></div>
  <div class="card" style="margin-top:12px"><span class="lbl">Дополнительно</span>${seg('trip',[['0','Без выезда'],['1','Выезд платный']],s.trip)}
  ${fld('client','Клиент или адрес (необязательно)',s.client,'','text')}
  <div class="btns"><button class="btn alt" id="newCalc">Очистить</button><button class="btn" id="netOrder">Заказать сетки</button></div></div>
@@ -383,7 +384,7 @@ const cur=()=>view.dataset.calc==='m'?M:S;
 function upd(){
  const isS=view.dataset.calc==='s',st=cur(),r=isS?calcSlopes(S):calcNet(M);last=r;lastType=isS?'s':'m';store(isS?'sokol-calc':'sokol-net',st);
  buyCard(r);
- if(!isS)document.querySelectorAll('[data-kbe]').forEach(b=>{const [i,ty]=b.dataset.kbe.split(':'),it=M.items[+i];b.querySelector('small').textContent=it&&+it.fw&&+it.fh?`${(+it.fw)-P.net.kbe[ty]}×${(+it.fh)-P.net.kbe.h}`:''});
+ if(!isS)document.querySelectorAll('[data-kbe]').forEach(b=>{const ty=b.dataset.kbe;b.querySelector('small').textContent=+M.fw&&+M.fh?`${(+M.fw)-P.net.kbe[ty]}×${(+M.fh)-P.net.kbe.h}`:''});
  if(!isS)M.items.forEach((it,i)=>{const e=$('#nu-'+i);if(e){const u=netUnit(it);e.textContent=`Закупка: ${rub(u.p)} за шт — ${num(u.m2,0)} ₽/м² × ${num(u.a,2)} м²${u.fx?` + крепёж ${rub(u.fx)}`:''}`}});
  extraWorks(st.wq).forEach(w=>{const e=document.getElementById('wc-'+w.key);if(e)e.textContent=rub(w.q*w.p)});
  const mk=r.matClient-r.cost,t=r.total||1;
@@ -431,7 +432,7 @@ function drawM(){
  svg.setAttribute('viewBox',`${-W*.5} ${-fs*1.6} ${W*2} ${H+fs*2.4}`);
  let mesh='';for(let x=fw;x<W-fw;x+=W/14)mesh+=`M${x},${fw}V${H-fw}`;for(let y=fw;y<H-fw;y+=W/14)mesh+=`M${fw},${y}H${W-fw}`;
  svg.innerHTML=`<rect x="0" y="0" width="${W}" height="${H}" fill="#7d8796" opacity=".5"/><path d="${mesh}" stroke="#3d4654" stroke-width="${W/500}"/>
- <rect x="${fw/2}" y="${fw/2}" width="${W-fw}" height="${H-fw}" fill="none" stroke="${col}" stroke-width="${fw}" style="filter:drop-shadow(0 0 ${fw/4}px #0006)"/>
+ <rect x="${fw/2}" y="${fw/2}" width="${W-fw}" height="${H-fw}" fill="none" stroke="#2b3240" stroke-width="${fw+W/40}"/><rect x="${fw/2}" y="${fw/2}" width="${W-fw}" height="${H-fw}" fill="none" stroke="${col}" stroke-width="${fw}"/>
  ${imp?`<rect x="0" y="${H/2-fw/2}" width="${W}" height="${fw}" fill="${col}"/>`:''}
  ${[[0,0],[W,0],[0,H],[W,H]].map(([x,y])=>`<rect x="${x-fw*.9}" y="${y-fw*.9}" width="${fw*1.8}" height="${fw*1.8}" rx="${fw*.3}" fill="#a0a8b4"/>`).join('')}
  <text x="${W/2}" y="${-fs*.5}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="var(--ink)">${+it0.w||0} мм</text>
@@ -493,7 +494,8 @@ document.addEventListener('click',e=>{
  if(t.id==='newCalc'){if(view.dataset.calc==='m')Object.assign(M,newM());else Object.assign(S,newS());render();toast('Поля сброшены');return}
  if(t.id==='addNet'){const p=M.items[M.items.length-1];M.items.push({...newNet(),frame:p.frame,cloth:p.cloth,fast:p.fast});M.qty={};render(true);return}
  const nd=t.closest('[data-ndel]');if(nd){M.items.splice(+nd.dataset.ndel,1);M.qty={};render(true);return}
- const kb=t.closest('[data-kbe]');if(kb){const [i,ty]=kb.dataset.kbe.split(':'),it=M.items[+i];if(!(+it.fw)||!(+it.fh)){toast('Впишите ширину и высоту рамы');return}it.w=(+it.fw)-P.net.kbe[ty];it.h=(+it.fh)-P.net.kbe.h;render(true);toast(`Размер сетки: ${it.w}×${it.h}`);return}
+ const kb=t.closest('[data-kbe]');if(kb){const ty=kb.dataset.kbe;if(!(+M.fw)||!(+M.fh)){toast('Впишите ширину и высоту рамы');return}const w=(+M.fw)-P.net.kbe[ty],h=(+M.fh)-P.net.kbe.h,l=M.items[M.items.length-1],d=newNet();
+  if(M.items.length===1&&l.w==d.w&&l.h==d.h&&+l.q===1){l.w=w;l.h=h}else M.items.push({...newNet(),w,h,frame:l.frame,cloth:l.cloth,fast:l.fast});M.qty={};render(true);toast(`Сетка ${w}×${h} добавлена в список`);return}
  if(t.id==='netOrder'){sheetText(netOrderText(),'Заказ сеток поставщику');return}
  /* каталог */
  const itb=t.closest('[data-item]');if(itb){curItem=itemByKey(itb.dataset.item);go('item');return}
