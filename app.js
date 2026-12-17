@@ -2,7 +2,7 @@
 /* «Сокол» — калькуляторы откосов, подоконников и москитных сеток для монтажников окон ПВХ.
    Этап 1: все данные хранятся только в этом телефоне (localStorage). */
 {
-const VERSION='1.4.5';
+const VERSION='1.4.6';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rub=n=>Math.round(n||0).toLocaleString('ru-RU')+' ₽';
@@ -35,7 +35,7 @@ const NET_DEF={sup:'',tariff:'dealer',min:0.5,
  frames:[['Белая','накладная',700,900,1400,1600,1],['Коричневая','накладная',750,950,1450,1650,1],['Серая','накладная',950,1200,1700,1900,1],['Белая 32мм','дверная',1600,2000,2500,2700,1],
   ['Коричневая 42мм','дверная',2300,2900,3400,3600,0],['Белая VSN','VSN',2100,2450,2700,2800,0],['Корич VSN','VSN',2250,2750,3000,3100,0],['Серая VSN','VSN',2450,3000,3250,3350,0]]
   .map(([n,kind,dealer,retail,galya,mont,fix])=>({n,kind,p:{dealer,retail,galya,mont},fix:!!fix})),
- cloths:[['стандарт 1.4',0,0],['Стандарт 1.6',0,0],['антикошка 1.6',800,950],['антипыль 1.6',1700,2050],['антимошка 1.6',700,800]].map(([n,d,o])=>({n,d,o})),
+ cloths:[['Стандарт',0,0],['Антикошка',800,950],['Антипыль',1700,2050],['Антимошка',700,800]].map(([n,d,o])=>({n,d,o})),
  fasts:[['Пластик',0,0],['Металл',30,50],['Дверной',250,350]].map(([n,d,o])=>({n,d,o})),
  kbe:{rama:80,ri:55,ii:36,h:80}};
 const TARIFF=[['dealer','Дилер'],['retail','Розница'],['galya','Галя'],['mont','Монтаж']];
@@ -49,6 +49,9 @@ const DEF={
 const P=Object.assign(clone(DEF),load('sokol-price')||{});
 ['mt','sills','cons','wx','net'].forEach(k=>{if(!P[k]||typeof P[k]!=='object')P[k]=clone(DEF[k])});
 if(!Array.isArray(P.net.frames))P.net=clone(NET_DEF);
+/* Полотно без толщины: «стандарт 1.4» → «Стандарт», повторы убираем */
+const clothName=n=>{const t=String(n||'').replace(/\s*\d+[.,]\d+\s*$/,'').trim();return t.charAt(0).toUpperCase()+t.slice(1)};
+{const seen=new Set();P.net.cloths=P.net.cloths.map(c=>({...c,n:clothName(c.n)})).filter(c=>{const k=c.n.toLowerCase();if(seen.has(k))return false;seen.add(k);return true})}
 const PR=Object.assign({name:'',phone:'',city:'',sign:'Монтаж откосов и подоконников под ключ'},load('sokol-profile')||{});
 const META=load('sokol-meta')||{};            // свои названия, размеры, поставщики позиций
 const PH=load('sokol-photos')||{};            // свои фото позиций
@@ -188,7 +191,7 @@ const newM=()=>({items:[newNet()],trip:'0',client:'',qty:{},wq:{}});
 const NS=load('sokol-net')||{},M=Object.assign(newM(),NS);
 const COLMAP={'Белый':'Белая','Коричневый':'Коричневая','Антрацит':'Серая'};
 if(!Array.isArray(NS.items)||!NS.items.length){const o=NS;M.items=[Object.assign(newNet(),{w:+o.w||700,h:+o.h||1300,q:+o.q||1})];M.qty={}}
-M.items.forEach(it=>{if(it.col&&!it.frame){it.frame=COLMAP[it.col]||'Белая';it.fast=it.fix==='metal'?'Металл':'Пластик';delete it.col;delete it.fix;delete it.imp}
+M.items.forEach(it=>{if(it.cloth)it.cloth=clothName(it.cloth);if(it.col&&!it.frame){it.frame=COLMAP[it.col]||'Белая';it.fast=it.fix==='metal'?'Металл':'Пластик';delete it.col;delete it.fix;delete it.imp}
  ['frame','cloth','fast'].forEach(k=>{const arr=P.net[k==='frame'?'frames':k==='cloth'?'cloths':'fasts'];if(!arr.some(x=>x.n===it[k]))it[k]=(arr[0]||{}).n})});
 if(!M.qty)M.qty={};if(!M.wq)M.wq={};
 const byN=(a,n)=>a.find(x=>x.n===n)||a[0]||{};
