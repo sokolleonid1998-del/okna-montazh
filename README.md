@@ -11,6 +11,6 @@
 - Сохранённые расчёты. Все данные хранятся только в браузере телефона (localStorage), без сервера.
 
 Файлы: `index.html`, `app.css`, `art.js` (картинки материалов), `app.js` (логика), `sw.js` (офлайн), `manifest.webmanifest`.
-При изменении файлов увеличьте `CACHE` в `sw.js` и `VERSION` в `app.js`.
+При изменении файлов увеличьте версию в `sw.js` (CACHE), `app.js` (VERSION), `version.json` и `?v=` в `index.html`.
 
 Запуск локально: `python3 -m http.server` в папке и открыть http://localhost:8000.

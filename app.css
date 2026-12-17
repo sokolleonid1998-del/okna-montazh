@@ -220,3 +220,4 @@ details.kbe .grid2{margin-top:8px}
 .kb .btn small{display:block;font-weight:500;font-size:12px;margin-top:2px}
 .seg[data-k$=".frame"],.seg[data-k$=".cloth"],.seg[data-k$=".fast"]{grid-template-columns:repeat(3,minmax(0,1fr))}
 .seg[data-k$=".frame"] button,.seg[data-k$=".cloth"] button,.seg[data-k$=".fast"] button{font-size:14px;min-height:46px}
+.updbar{border:0;background:var(--acc);color:#fff;font-weight:700;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;text-align:center;font-size:15px}

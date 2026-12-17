@@ -2,7 +2,7 @@
 /* «Сокол» — калькуляторы откосов, подоконников и москитных сеток для монтажников окон ПВХ.
    Этап 1: все данные хранятся только в этом телефоне (localStorage). */
 {
-const VERSION='1.4.4';
+const VERSION='1.4.5';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rub=n=>Math.round(n||0).toLocaleString('ru-RU')+' ₽';
@@ -539,7 +539,18 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden)close()}
 /* ---------- установка как приложение ---------- */
 let installEvt=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* Обновления: новый service worker сразу берёт управление — перезагружаем страницу один раз.
+   Плюс проверяем version.json при запуске и при возвращении в приложение. */
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+ const had=!!navigator.serviceWorker.controller;let reloaded=false;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
+ navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{reg.update();addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update()})}).catch(()=>{});
+}
+async function checkVersion(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const v=(await r.json()).version;if(v&&v!==VERSION)showUpdate(v)}catch(e){}}
+function showUpdate(v){if($('#upd'))return;const b=document.createElement('button');b.id='upd';b.className='updbar';b.textContent=`Вышла версия ${v} — нажмите, чтобы обновить`;
+ b.onclick=async()=>{b.textContent='Обновляю…';try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.reload()};
+ $('#app').prepend(b)}
+if(location.protocol==='https:'){checkVersion();addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()})}
 
 render();
 }
