@@ -2,7 +2,7 @@
 /* «Сокол» — калькуляторы откосов, подоконников и москитных сеток для монтажников окон ПВХ.
    Этап 1: все данные хранятся только в этом телефоне (localStorage). */
 {
-const VERSION='1.4.2';
+const VERSION='1.4.3';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rub=n=>Math.round(n||0).toLocaleString('ru-RU')+' ₽';
@@ -425,18 +425,20 @@ function drawS(){
  ${bal?`<text x="${dx0+dw/2}" y="${dh/2}" font-size="${fs*.9}" font-weight="700" text-anchor="middle" fill="#123">${+s.dh||0}</text>`:''}`;
 }
 
+/* Размерные линии с засечками: подпись привязана к стороне, которую меряем. */
+const dimH=(x0,x1,y,t,fs)=>{const k=fs*.35,sw=fs*.08;return `<g stroke="var(--ink)" stroke-width="${sw}"><path d="M${x0},${y}H${x1}M${x0},${y-k}V${y+k*2.5}M${x1},${y-k}V${y+k*2.5}M${x0+k},${y-k}L${x0-k},${y+k}M${x1+k},${y-k}L${x1-k},${y+k}"/></g><text x="${(x0+x1)/2}" y="${y-fs*.3}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="var(--ink)">${t}</text>`};
+const dimV=(y0,y1,x,t,fs)=>{const k=fs*.35,sw=fs*.08,ym=(y0+y1)/2;return `<g stroke="var(--ink)" stroke-width="${sw}"><path d="M${x},${y0}V${y1}M${x-k*2.5},${y0}H${x+k}M${x-k*2.5},${y1}H${x+k}M${x-k},${y0+k}L${x+k},${y0-k}M${x-k},${y1+k}L${x+k},${y1-k}"/></g><text x="${x+fs*1.15}" y="${ym}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="var(--ink)" transform="rotate(-90 ${x+fs*1.15} ${ym})" dy="0">${t}</text>`};
 function drawM(){
  const svg=$('#pic');if(!svg)return;
  const it0=M.items[0]||newNet(),W=Math.max(200,+it0.w||0),H=Math.max(200,+it0.h||0),imp=false,fw=Math.max(W,H)*.035,fs=Math.max(W,H)/14;
  const fn=String(it0.frame||'').toLowerCase(),col=fn.includes('корич')?'#6b4226':fn.includes('сер')?'#8a9099':'#ffffff';
- svg.setAttribute('viewBox',`${-W*.5} ${-fs*1.6} ${W*2} ${H+fs*2.4}`);
+ svg.setAttribute('viewBox',`${-W*.6} ${-fs*2.4} ${W*2.2} ${H+fs*3.2}`);
  let mesh='';for(let x=fw;x<W-fw;x+=W/14)mesh+=`M${x},${fw}V${H-fw}`;for(let y=fw;y<H-fw;y+=W/14)mesh+=`M${fw},${y}H${W-fw}`;
  svg.innerHTML=`<rect x="0" y="0" width="${W}" height="${H}" fill="#7d8796" opacity=".5"/><path d="${mesh}" stroke="#3d4654" stroke-width="${W/500}"/>
  <rect x="${fw/2}" y="${fw/2}" width="${W-fw}" height="${H-fw}" fill="none" stroke="#2b3240" stroke-width="${fw+W/40}"/><rect x="${fw/2}" y="${fw/2}" width="${W-fw}" height="${H-fw}" fill="none" stroke="${col}" stroke-width="${fw}"/>
  ${imp?`<rect x="0" y="${H/2-fw/2}" width="${W}" height="${fw}" fill="${col}"/>`:''}
  ${[[0,0],[W,0],[0,H],[W,H]].map(([x,y])=>`<rect x="${x-fw*.9}" y="${y-fw*.9}" width="${fw*1.8}" height="${fw*1.8}" rx="${fw*.3}" fill="#a0a8b4"/>`).join('')}
- <text x="${W/2}" y="${-fs*.5}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="var(--ink)">${+it0.w||0} мм</text>
- <text x="${W+fs*1.4}" y="${H/2}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="var(--ink)" transform="rotate(90 ${W+fs*1.4} ${H/2})">${+it0.h||0} мм</text>`;
+ ${dimH(0,W,-fs*1.1,`${+it0.w||0} мм`,fs)}${dimV(0,H,W+fs*.9,`${+it0.h||0} мм`,fs)}`;
 }
 
 /* ---------- смета текстом ---------- */
