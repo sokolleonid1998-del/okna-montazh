@@ -2,7 +2,7 @@
 /* «Сокол» — калькуляторы откосов, подоконников и москитных сеток для монтажников окон ПВХ.
    Этап 1: все данные хранятся только в этом телефоне (localStorage). */
 {
-const VERSION='1.6.0';
+const VERSION='1.7.0';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rub=n=>Math.round(n||0).toLocaleString('ru-RU')+' ₽';
@@ -46,9 +46,15 @@ const DEF={
  net:NET_DEF,   // москитные сетки под заказ у поставщика (по прайсу «Распил»)
  w_slope:650,w_sill:700,w_thr:600,w_demount:500,w_trip:800,w_mfab:400,w_minst:200,
  mode:'pct',markup:30,meter:900,sillPrice:'markup',
+wc:{prof:[{id:'p1',n:'ORTEX Classic 58',d:'3 камеры, монтажная ширина 58 мм',p:5200,ch:3},{id:'p2',n:'ORTEX Optima 70',d:'5 камер, 70 мм, для тёплых квартир',p:6400,ch:5},{id:'p3',n:'Эконом 60',d:'3 камеры, 60 мм, для дач и балконов',p:4300,ch:3}],
+  glass:[{id:'g1',n:'СПД 32 прозрачный',d:'двухкамерный, 4-10-4-10-4',p:1900,k:3},{id:'g2',n:'СПД 40 MF',d:'двухкамерный, энергосберегающий',p:2700,k:3},{id:'g3',n:'СПО 24',d:'однокамерный, для балконов',p:1300,k:2}],
+  fur:[{id:'f1',n:'REZE П/О',d:'поворотно-откидная',p:2900},{id:'f2',n:'REZE поворотная',d:'только поворот',p:1900},{id:'f3',n:'Премиум с микропроветриванием',d:'щелевое проветривание, антивзлом',p:4200}],
+  col:[{id:'c1',n:'Белый',d:'базовый',p:0,hex:'#ffffff'},{id:'c2',n:'Золотой дуб',d:'ламинация с одной стороны',p:35,hex:'#c8913f'},{id:'c3',n:'Антрацит',d:'ламинация с одной стороны',p:40,hex:'#3b4048'}]},
+ w_win:1500,w_wdem:600,w_deliv:1500,kpm:25,   // КП на окна: каталог (закупка), монтаж ₽/м², демонтаж ₽/шт, доставка, наценка %
  mt:MT_DEF,sills:SILLS_DEF,cons:CONS_DEF,wx:[]};
 const P=Object.assign(clone(DEF),load('sokol-price')||{});
-['mt','sills','cons','wx','net'].forEach(k=>{if(!P[k]||typeof P[k]!=='object')P[k]=clone(DEF[k])});
+['mt','sills','cons','wx','net','wc'].forEach(k=>{if(!P[k]||typeof P[k]!=='object')P[k]=clone(DEF[k])});
+['prof','glass','fur','col'].forEach(k=>{if(!Array.isArray(P.wc[k])||!P.wc[k].length)P.wc[k]=clone(DEF.wc[k])});
 if(!P.ruSill){if(!P.sills.some(x=>x.id==='ru1'))P.sills.push(clone(SILLS_DEF.find(x=>x.id==='ru1')));P.ruSill=1}
 if(!Array.isArray(P.net.frames))P.net=clone(NET_DEF);
 /* Полотно без толщины: «стандарт 1.4» → «Стандарт», повторы убираем */
@@ -275,7 +281,7 @@ function render(keep){
  $('#ttl').textContent=scr==='item'&&curItem?(curItem.work?'Работа':'Материал'):TITLES[scr];$('#back').hidden=!stack.length;$('#eye').hidden=!['slopes','net'].includes(scr);privUI();
  document.querySelectorAll('#nav [data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
  view.dataset.calc=CALC[scr]||'';
- buySig='';wSig='';view.innerHTML=SCREENS[scr]();view.scrollTop=keep?y:0;hyd(view);
+ buySig='';wSig='';view.innerHTML=SCREENS[scr]();view.scrollTop=keep?y:0;hyd(view);kpAfter(scr);
  if(scr==='slopes'||scr==='net')upd();
 }
 const card=(h,b,cls='')=>`<div class="card ${cls}">${h?`<h2>${h}</h2>`:''}${b}</div>`;
@@ -316,8 +322,10 @@ const sillPh=id=>{const x=sillById(id);return `${PH['sill_'+x.id]?`<img alt="" s
 const tiles=sheet=>`<div class="tiles"><button class="tile" ${sheet?'data-new="slopes"':'data-go="slopes"'}><span class="ph tl">${ART.sill_w}</span><b>Откосы и подоконник</b>${sheet?'':'<span class="muted">Окно, балконный блок</span>'}</button>
  <button class="tile" ${sheet?'data-new="net"':'data-go="net"'}><span class="ph tl">${ART.net}</span><b>Москитная сетка</b>${sheet?'':'<span class="muted">Рамка, полотно, крепления</span>'}</button>
  <button class="tile wide" ${sheet?'data-newmz=""':'data-go="meas"'}><span class="ph tl mzic">${MZ_ART}</span><span><b>${sheet?'Замер окон на просчёт':'Окна: замер на просчёт'}</b><br><span class="muted">${sheet?'Фото листка менеджеру':'Фото листка → менеджер → КП'}</span></span></button>
+ <button class="tile wide" ${sheet?'data-newkp=""':'data-go="kps"'}><span class="ph tl mzic">${KP_ART}</span><span><b>КП на окна</b><br><span class="muted">PDF или текстом от вашего имени</span></span></button>
  ${sheet?'<button class="tile wide" data-neword=""><span class="ph tl mzic">'+ORD_ART+'</span><span><b>Новый заказ</b><br><span class="muted">Клиент, дата монтажа, сумма</span></span></button>':''}</div>`;
 const MZ_ART='<svg viewBox="0 0 96 70"><rect x="10" y="6" width="76" height="58" rx="4" fill="#fbfaf4" stroke="#c9c3b0"/><path d="M10 18h76M10 30h76M10 42h76M10 54h76M22 6v58M34 6v58M46 6v58M58 6v58M70 6v58" stroke="#d7e3f2" stroke-width=".8"/><rect x="28" y="16" width="38" height="40" fill="none" stroke="#1f3fae" stroke-width="2"/><path d="M47 16v40M28 16l19 20M47 16 28 36" stroke="#1f3fae" stroke-width="1.6" fill="none"/><text x="38" y="13" font-size="7" fill="#1f3fae">1440</text></svg>';
+const KP_ART='<svg viewBox="0 0 96 70"><rect x="26" y="6" width="44" height="58" rx="4" fill="#fff" stroke="#1f5eff" stroke-width="3"/><rect x="34" y="16" width="14" height="16" fill="#bfe3f6" stroke="#5b6476"/><path d="M52 18h10M52 24h10M52 30h8M34 40h28M34 46h28M34 52h18" stroke="#9aa5b4" stroke-width="2"/></svg>';
 const ORD_ART='<svg viewBox="0 0 96 70"><rect x="24" y="10" width="48" height="50" rx="6" fill="#fff" stroke="#1f5eff" stroke-width="3"/><path d="M24 24h48M36 4v12M60 4v12" stroke="#1f5eff" stroke-width="3" stroke-linecap="round"/><circle cx="48" cy="42" r="6" fill="#ff6b2c"/></svg>';
 const extraCard=wq=>P.wx.length?`<div class="card"><h2>Дополнительные работы</h2><div class="qt">${extraWorks(wq).map(w=>`<div class="qr"><span class="qn">${esc(w.n)}<small>${num(w.p,0)} ₽/${esc(w.u)}</small></span><span class="in qi"><input data-w="${esc(w.key)}" type="number" inputmode="decimal" min="0" value="${w.q||''}" placeholder="0"><i>${esc(w.u)}</i></span><b class="qc" id="wc-${esc(w.key)}">${rub(w.q*w.p)}</b></div>`).join('')}</div><p class="note">Впишите количество, и работа попадёт в смету. Список работ — в «Ещё → Материалы и работы».</p></div>`:'';
 
@@ -368,7 +376,7 @@ net(){const s=M;return `
  ${fld('client','Клиент или адрес (необязательно)',s.client,'','text')}
  <div class="btns"><button class="btn alt" id="newCalc">Очистить</button><button class="btn" id="netOrder">Заказать сетки</button></div></div>
  <div class="card" id="buy"></div>${extraCard(s.wq)}<div id="res"></div>`},
-more(){return card('',`<div class="list menu">${[['cat','Материалы и работы','Фото, названия, размеры, цены, поставщики'],['answers','Готовые ответы клиентам','Какой подоконник, какой откос, оплата'],['settings','Наценка и настройки','Наценка %, цена за п.м., хлыст, запас'],['profile','Профиль',esc(PR.name||'Имя и телефон для сметы')],['install','Установить на телефон','Иконка на главном экране, работает без интернета']].map(([s,t,d])=>`<button class="item" data-go="${s}"><span class="t"><b>${t}</b><span class="muted">${d}</span></span><span class="chev">›</span></button>`).join('')}</div>`)
+more(){return card('',`<div class="list menu">${[['kps','КП на окна','Коммерческие предложения в PDF и текстом'],['cat','Материалы и работы','Фото, названия, размеры, цены, поставщики'],['wcat','Каталог окон','Профили, стеклопакеты, фурнитура, цвета'],['answers','Готовые ответы клиентам','Какой подоконник, какой откос, оплата'],['settings','Наценка и настройки','Наценка %, цена за п.м., хлыст, запас'],['profile','Профиль',esc(PR.name||'Имя и телефон для сметы')],['install','Установить на телефон','Иконка на главном экране, работает без интернета']].map(([s,t,d])=>`<button class="item" data-go="${s}"><span class="t"><b>${t}</b><span class="muted">${d}</span></span><span class="chev">›</span></button>`).join('')}</div>`)
  +`<p class="note">Все цены, фото и расчёты хранятся только в этом браузере на этом телефоне. Если очистить данные браузера, они пропадут.</p><p class="note">Версия ${VERSION}</p>`},
 settings(){return card('Как считать цену для клиента',`${seg('mode',[['pct','Наценка %'],['meter','Цена за п.м. откоса']],P.mode)}
  <div class="grid2">${fld('markup','Наценка на материалы',P.markup,'%')}${fld('meter','Откос клиенту (если «за п.м.»)',P.meter,'₽/п.м.')}</div>
@@ -400,7 +408,8 @@ answers(){const cats=['Все',...new Set(ANS.map(a=>a.c))];return `<div class="
 ans(){const a=curAns;return `<div class="card">${fld('s','Вопрос клиента',a.s,'','text')}<span class="lbl">Раздел</span>${seg('c',ACATS.map(x=>[x,x]),a.c)}
  <span class="lbl">Ответ</span><textarea id="f-t" data-k="t" style="min-height:280px">${esc(a.t)}</textarea>
  <div class="btns"><button class="btn alt danger" id="delAns">Удалить</button><button class="btn" id="saveAnsB">Готово</button></div></div>`},
-profile(){return card('Эти данные попадут в смету клиенту',`${fld('name','Имя или название',PR.name,'','text')}${fld('phone','Телефон',PR.phone,'','tel')}${fld('city','Город',PR.city,'','text')}${fld('sign','Подпись в смете',PR.sign,'','text')}`)},
+profile(){return card('Эти данные попадут в смету клиенту',`${fld('name','Имя или название',PR.name,'','text')}${fld('phone','Телефон',PR.phone,'','tel')}${fld('city','Город',PR.city,'','text')}${fld('addr','Адрес (для шапки КП)',PR.addr||'','','text')}${fld('sign','Подпись в смете',PR.sign,'','text')}${fld('kpNo','Номер следующего КП',PR.kpNo||1,'')}`)
+ +card('Логотип для КП',`<div class="kplogo">${logo()}</div><div class="btns"><label class="btn alt upl">Загрузить логотип<input type="file" accept="image/*" data-photo="logo"></label>${PH.logo?'<button class="btn alt" data-rmphoto="logo">Убрать</button>':'<span></span>'}</div><p class="note">Логотип появится в шапке КП. Без него — стандартный значок.</p>`)},
 install(){return card('iPhone (Safari)',`<ol class="steps"><li>Откройте эту страницу в Safari.</li><li>Нажмите «Поделиться» (квадрат со стрелкой вверх).</li><li>Выберите «На экран Домой» и нажмите «Добавить».</li></ol>`)
  +card('Android (Chrome)',`<ol class="steps"><li>Откройте эту страницу в Chrome.</li><li>Нажмите меню ⋮ справа вверху.</li><li>Выберите «Установить приложение» или «Добавить на главный экран».</li></ol>${installEvt?'<button class="btn w" id="doInstall">Установить сейчас</button>':''}`)
  +`<p class="note">После установки приложение открывается с иконки и считает даже без интернета.</p>`}
@@ -738,7 +747,7 @@ order(){const o=curO;if(!o)return '<p class="muted">Заказ не найден
  ${efld('sum','Сумма для клиента',o.sum,'number','0')}
  <button class="btn alt w" id="ordCalc" style="margin-bottom:12px">${o.calc?'Заменить расчёт':'Взять сумму из сохранённого расчёта'}</button>
  ${o.calc?`<div class="item" style="padding-top:0"><span class="t"><b>Расчёт: ${esc(o.calc.title)}</b><span class="muted">${rub(o.calc.total)}</span></span><button class="btn alt" id="ordCalcOpen" style="min-height:40px">Открыть</button></div>`:''}
- <span class="lbl">Статус</span>${eseg('status',OST.map(x=>[x[0],x[1]]),o.status)}
+ ${o.kpId?'<button class="btn alt w" id="ordKpOpen" style="margin-bottom:12px">Открыть КП</button>':''}<span class="lbl">Статус</span>${eseg('status',OST.map(x=>[x[0],x[1]]),o.status)}
  <span class="lbl">Заметка</span><textarea data-e="note" style="min-height:90px" placeholder="Этаж, домофон, что взять с собой">${esc(o.note)}</textarea>
  <div class="btns">${isNew?'<span></span>':'<button class="btn alt danger" id="ordDel">Удалить</button>'}<button class="btn" id="ordSave">Сохранить</button></div></div>`},
 clients(){const q=cliQ.trim().toLowerCase(),list=CLI.filter(c=>!q||[c.name,c.phone,c.addr].join(' ').toLowerCase().includes(q)||digits(c.phone).includes(q.replace(/\D/g,'')||'@'));
@@ -775,7 +784,7 @@ mz(){const m=curM;if(!m||!MZ.includes(m))return '<p class="muted">Замер н�
  ${m.status==='wait'?`<div class="card"><h2>Ждём расчёт</h2><p class="muted" style="margin:0 0 12px">Менеджер получил фото. Когда он пришлёт КП в мессенджер, нажмите кнопку ниже и впишите номер КП и сумму.</p><button class="btn w" id="mzReady">Расчёт пришёл</button></div>`
  :`<div class="card est"><h2>Расчёт от менеджера</h2><p style="margin:0 0 6px">${k.no?'КП № '+esc(k.no):'КП'}${k.date?' от '+esc(pdate(k.date).toLocaleDateString('ru-RU')):''}${k.file?` · <a data-idb="${esc(k.file)}" download="${esc(k.fname||'КП')}" target="_blank" style="color:#9cc4ff">${esc(k.fname||'файл')}</a>`:''}</p>
  ${+k.buy?`<p class="sec" style="margin:0 0 6px">Закупка: <b>${rub(+k.buy)}</b></p>`:''}${+k.client?`<p style="margin:0 0 6px">Клиенту: <b>${rub(+k.client)}</b></p>`:''}
- <div class="btns"><button class="btn alt" id="mzReady">Изменить</button>${m.status==='ready'?'<button class="btn" id="mzSent">КП отправлено клиенту</button>':'<button class="btn" id="mzOrder">Создать заказ</button>'}</div>
+ <button class="btn w" id="mzKp" style="margin:6px 0 0">${k.kpId&&KPS.some(x=>x.id===k.kpId)?'Открыть моё КП':'Оформить КП от своего имени'}</button><div class="btns"><button class="btn alt" id="mzReady">Изменить</button>${m.status==='ready'?'<button class="btn" id="mzSent">КП отправлено клиенту</button>':'<button class="btn" id="mzOrder">Создать заказ</button>'}</div>
  ${m.status==='ready'?'<button class="btn alt w" id="mzOrder" style="margin-top:8px">Создать заказ</button>':''}</div>`}
  <button class="btn alt danger w" id="mzDel">Удалить замер</button>`}
 });
@@ -844,6 +853,210 @@ document.addEventListener('change',e=>{const t=e.target;
   (async()=>{for(const f of fl){try{const b=await shrink(f),key='mz_'+uid();await IDB.put(key,b);BLOB[key]=b;m.photos.push(key)}catch(err){toast('Не удалось сохранить фото');break}}saveMz();render(true);toast(fl.length>1?'Фото добавлены':'Фото добавлено')})();t.value='';return}
  if(t.id==='kpFile'&&t.files&&t.files[0]){kpPick=t.files[0];const n=$('#kpFn');if(n)n.textContent='Файл: '+kpPick.name}
 });
+
+/* ---------- v1.7: КП на окна ----------
+   Монтажник собирает окна (по каталогу или по закупке из КП менеджера), ставит наценку и работы,
+   отправляет клиенту КП от своего имени: PDF или текстом. Закупка и прибыль в КП не попадают. */
+const KPS=load('sokol-kps')||[];
+const saveKps=()=>store('sokol-kps',KPS);
+const WT={fix1:{n:'Глухое',c:1},s1:{n:'Одностворчатое',c:1},s2:{n:'Двухстворчатое',c:2},s3:{n:'Трёхстворчатое',c:3},tr2:{n:'С фрамугой',c:2,tr:1},door:{n:'Балконный блок',c:2,door:1}};
+const OPN={f:'глухая',p:'поворотная',po:'поворотно-откидная'};
+const defOp=t=>Array(WT[t].c).fill('f').map((x,i)=>t==='fix1'?'f':t==='door'&&i===0?'po':i===WT[t].c-1?'po':'f');
+const WSEC={prof:['Профильные системы','м²'],glass:['Стеклопакеты','м²'],fur:['Фурнитура','створку'],col:['Цвета профиля','%']};
+const wcat=sec=>(P.wc&&P.wc[sec])||[];
+const wf=(sec,id)=>wcat(sec).find(i=>i.id===id)||wcat(sec)[0]||{n:'—',p:0};
+const winBuy=o=>{if(o.pm==='manual')return +o.buy||0;const a=(+o.w||0)*(+o.h||0)/1e6,open=(o.op||[]).filter(x=>x!=='f').length;return Math.round((a*((+wf('prof',o.prof).p||0)+(+wf('glass',o.glass).p||0))+open*(+wf('fur',o.fur).p||0))*(1+(+wf('col',o.col).p||0)/100))};
+const ddmm=d=>`${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.${d.getFullYear()}`;
+const addDays=(s,n)=>{const d=pdate(s);d.setDate(d.getDate()+n);return d};
+const cimg=(sec,it)=>{
+ if(sec==='prof'){let c='';const n=+it.ch||3,w=70/n;for(let i=0;i<n;i++)c+=`<rect x="${25+i*w}" y="${i%2?30:24}" width="${w-3}" height="${i%2?34:42}" fill="#f4f6f9" stroke="#9aa5b4" stroke-width="1.5"/>`;return `<svg viewBox="0 0 120 90"><rect width="120" height="90" fill="#e1e6ed"/><rect x="20" y="18" width="80" height="54" rx="4" fill="#fff" stroke="#8d97a6" stroke-width="2"/>${c}</svg>`}
+ if(sec==='glass'){const k=+it.k||3;let g='';for(let i=0;i<k;i++)g+=`<rect x="${30+i*24}" y="14" width="6" height="62" fill="#a8d8f0" stroke="#6aa8cc"/>`;return `<svg viewBox="0 0 120 90"><rect width="120" height="90" fill="#e1e6ed"/>${g}<rect x="36" y="16" width="${(k-1)*24-6}" height="5" fill="#9aa5b4"/><rect x="36" y="69" width="${(k-1)*24-6}" height="5" fill="#9aa5b4"/></svg>`}
+ if(sec==='fur')return `<svg viewBox="0 0 120 90"><rect width="120" height="90" fill="#e1e6ed"/><rect x="50" y="18" width="20" height="40" rx="6" fill="#fff" stroke="#9aa5b4" stroke-width="2"/><rect x="56" y="36" width="44" height="10" rx="5" fill="#fff" stroke="#9aa5b4" stroke-width="2"/></svg>`;
+ return `<svg viewBox="0 0 120 90"><rect width="120" height="90" fill="#e1e6ed"/><rect x="24" y="16" width="72" height="58" rx="8" fill="${esc(it.hex||'#ccc')}" stroke="#9aa5b4" stroke-width="2"/></svg>`};
+const cprice=(sec,it)=>sec==='col'?(+it.p?'+'+it.p+'%':'без доплаты'):num(it.p,0)+' ₽ за '+WSEC[sec][1];
+/* Эскиз окна с размерами: створки, открывание, фрамуга, балконная дверь. */
+function sketch(o,lbl=true){
+ const t=WT[o.t]||WT.s2,W=Math.max(300,+o.w||0),H=Math.max(300,+o.h||0),M=Math.max(W,H),fr=M*.035,fs=M*.075,sw=M*.004,st='#5b6476';
+ const trH=t.tr?Math.round(H*.3):0,cols=[];
+ if(t.door){const dw=Math.round(W*.42);cols.push([0,dw],[dw,W-dw])}else{const cw=Math.round(W/t.c);for(let i=0;i<t.c;i++)cols.push([i*cw,i===t.c-1?W-i*cw:cw])}
+ let g=`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff" stroke="${st}" stroke-width="${sw*2}"/>`;
+ if(trH)g+=`<rect x="${fr}" y="${fr}" width="${W-2*fr}" height="${trH-1.5*fr}" fill="#bfe3f6" stroke="${st}" stroke-width="${sw}"/>`;
+ cols.forEach(([x,w],i)=>{
+  const top=trH?trH+fr*.5:fr,x0=x+fr*(i?.5:1),x1=x+w-fr*(i<cols.length-1?.5:1);let yb=H-fr;
+  if(i)g+=`<line x1="${x}" y1="${trH||0}" x2="${x}" y2="${H}" stroke="${st}" stroke-width="${sw}"/>`;
+  if(t.door&&i===1){const sy=top+(H-top)*.6;g+=`<rect x="${x0}" y="${sy+fr*.5}" width="${x1-x0}" height="${yb-sy-fr*.5}" fill="#eef1f5" stroke="${st}" stroke-width="${sw}"/>`;yb=sy-fr*.5}
+  const op=(o.op||[])[i]||'f',sx=op==='f'?0:fr*.5,gx0=x0+sx,gx1=x1-sx,gy0=top+sx,gy1=yb-sx;
+  if(op!=='f')g+=`<rect x="${x0}" y="${top}" width="${x1-x0}" height="${yb-top}" fill="#fff" stroke="${st}" stroke-width="${sw}"/>`;
+  g+=`<rect x="${gx0}" y="${gy0}" width="${gx1-gx0}" height="${gy1-gy0}" fill="#bfe3f6" stroke="${st}" stroke-width="${sw}"/>`;
+  const da=`fill="none" stroke="#33404f" stroke-width="${sw}" stroke-dasharray="${sw*5} ${sw*3}"`;
+  if(op!=='f'){const ax=(t.door?i===0:i%2===1||cols.length===1)?gx0:gx1,bx=ax===gx0?gx1:gx0;g+=`<path d="M${bx},${gy0}L${ax},${(gy0+gy1)/2}L${bx},${gy1}" ${da}/>`;
+   g+=`<rect x="${ax===gx0?gx0-sx*.8:gx1+sx*.1}" y="${(gy0+gy1)/2-fr*.6}" width="${sx*.7}" height="${fr*1.2}" rx="${sx*.3}" fill="${st}"/>`}
+  if(op==='po')g+=`<path d="M${gx0},${gy1}L${(gx0+gx1)/2},${gy0}L${gx1},${gy1}" ${da}/>`;
+ });
+ if(!lbl)return `<svg viewBox="${-fr} ${-fr} ${W+2*fr} ${H+2*fr}">${g}</svg>`;
+ const tx=(x,y,v,r)=>`<text x="${x}" y="${y}" font-size="${fs}" fill="#33404f" text-anchor="middle" dominant-baseline="middle" font-family="Arial,sans-serif"${r?` transform="rotate(-90 ${x} ${y})"`:''}>${v}</text>`;
+ const dl=`stroke="#7a8494" stroke-width="${sw}"`;
+ let d='';const y1=H+fs*1.5,y2=H+fs*3,xr=W+fs*1.5,xr2=W+fs*3;
+ if(cols.length>1)cols.forEach(([x,w])=>{d+=`<line x1="${x}" y1="${y1}" x2="${x+w}" y2="${y1}" ${dl}/><line x1="${x}" y1="${H}" x2="${x}" y2="${y1+fs*.4}" ${dl}/>`+tx(x+w/2,y1-fs*.6,w)});
+ d+=`<line x1="0" y1="${y2}" x2="${W}" y2="${y2}" ${dl}/><line x1="${W}" y1="${H}" x2="${W}" y2="${y2+fs*.4}" ${dl}/><line x1="0" y1="${H}" x2="0" y2="${y2+fs*.4}" ${dl}/>`+tx(W/2,y2-fs*.6,W);
+ if(trH){d+=`<line x1="${xr}" y1="0" x2="${xr}" y2="${H}" ${dl}/><line x1="${W}" y1="${trH}" x2="${xr+fs*.4}" y2="${trH}" ${dl}/>`+tx(xr-fs*.6,trH/2,trH,1)+tx(xr-fs*.6,(trH+H)/2,H-trH,1)}
+ d+=`<line x1="${xr2}" y1="0" x2="${xr2}" y2="${H}" ${dl}/><line x1="${W}" y1="0" x2="${xr2+fs*.4}" y2="0" ${dl}/><line x1="${W}" y1="${H}" x2="${xr2+fs*.4}" y2="${H}" ${dl}/>`+tx(xr2-fs*.6,H/2,H,1);
+ return `<svg viewBox="${-fr} ${-fr} ${W+fs*3.4+fr} ${H+fs*3.4+fr}">${g}${d}</svg>`;
+}
+
+let curK=null,curW=null,curWi=-1;
+const newWin=()=>({t:'s2',w:1300,h:1400,q:1,op:defOp('s2'),prof:wcat('prof')[0]?.id,glass:wcat('glass')[0]?.id,fur:wcat('fur')[0]?.id,col:wcat('col')[0]?.id,pm:'cat',buy:'',name:''});
+function newKp(o){const k=Object.assign({id:uid(),no:+PR.kpNo||1,date:iso(new Date()),cid:'',name:'',phone:'',addr:'',mzId:'',src:'',srcBuy:'',items:[],kpm:+P.kpm||0,mount:'1',dem:'0',deliv:'1',disc:'',days:5,valid:10,ts:Date.now(),sent:0},o||{});
+ PR.kpNo=k.no+1;store('sokol-profile',PR);KPS.unshift(k);saveKps();return k}
+const kpCli=k=>{const c=k.cid&&cliById(k.cid);return c?{n:c.name,ph:c.phone,a:c.addr}:{n:k.name,ph:k.phone,a:k.addr}};
+function calcKP(K){const m=1+(+K.kpm||0)/100;
+ const it=K.items.map(o=>{const a=(+o.w||0)*(+o.h||0)/1e6,b=winBuy(o),q=Math.max(1,Math.round(+o.q||1));return {...o,q,a,unit:Math.round(b*m),sum:Math.round(b*m)*q,cost:b*q}});
+ const q=it.reduce((s,o)=>s+o.q,0),area=it.reduce((s,o)=>s+o.a*o.q,0),works=[];
+ if(K.mount==='1')works.push({n:'Монтаж окон',q:num(area,2),u:'м²',c:Math.round(area*(+P.w_win||0))});
+ if(K.dem==='1')works.push({n:'Демонтаж старых окон',q,u:'шт',c:q*(+P.w_wdem||0)});
+ if(K.deliv==='1')works.push({n:'Доставка',q:1,u:'',c:+P.w_deliv||0});
+ const items=it.reduce((s,o)=>s+o.sum,0),cost=it.reduce((s,o)=>s+o.cost,0),ws=sum(works),disc=+K.disc||0,total=items+ws-disc;
+ return {it,q,area,works,items,ws,disc,cost,total,profit:total-cost,title:`КП № ${K.no}: окна ${q} шт`}}
+const winTitle=o=>o.name&&o.pm==='manual'?o.name:`Окно ПВХ ${+o.w||0}×${+o.h||0} мм`;
+const winLines=o=>[(WT[o.t]||{}).n,o.pm==='manual'&&o.desc?o.desc:`Профиль: ${wf('prof',o.prof).n}, цвет ${String(wf('col',o.col).n).toLowerCase()}`,o.pm==='manual'&&o.desc?'':`Стеклопакет: ${wf('glass',o.glass).n}`,
+ (o.op||[]).some(x=>x!=='f')&&!(o.pm==='manual'&&o.desc)?`Фурнитура: ${wf('fur',o.fur).n}`:'',`Открывание: ${(o.op||[]).map(x=>OPN[x]).join(', ')}`,`Площадь: ${num((+o.w||0)*(+o.h||0)/1e6,2)} м²`].filter(Boolean);
+const logo=()=>PH.logo?`<img alt="" src="${PH.logo}">`:`<svg viewBox="0 0 84 84"><rect width="84" height="84" rx="16" fill="#1f5eff"/><path d="M18 56 L42 22 L66 56Z" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><rect x="34" y="42" width="16" height="14" fill="#ff6b2c"/></svg>`;
+function paperHTML(K){const r=calcKP(K),c=kpCli(K),till=addDays(K.date,+K.valid||0);
+ return `<div class="hd"><div class="lg">${logo()}</div><div class="org"><b>${esc(PR.name||'Ваше имя — «Ещё → Профиль»')}</b>${PR.sign?'<br>'+esc(PR.sign):''}${PR.city||PR.addr?'<br>'+esc([PR.city,PR.addr].filter(Boolean).join(', ')):''}${PR.phone?'<br>тел.: '+esc(PR.phone):''}</div></div>
+ <h1>Коммерческое предложение</h1>
+ <div class="meta"><span>№ ${esc(K.no)} от ${ddmm(pdate(K.date))}</span><span>${c.n?`Клиент: <b>${esc(c.n)}</b>${c.ph?', '+esc(c.ph):''}${c.a?'<br>'+esc(c.a):''}`:''}</span></div>
+ <table><thead><tr><th>№</th><th>Эскиз</th><th>Описание</th><th>Кол.</th><th>Цена</th><th>Сумма</th></tr></thead><tbody>
+ ${r.it.map((o,i)=>`<tr><td>${i+1}</td><td class="skc"><div class="sk">${sketch(o)}</div></td><td><b>${esc(winTitle(o))}</b><br>${winLines(o).map(esc).join('<br>')}</td><td class="n">${o.q} шт</td><td class="n">${rub(o.unit)}</td><td class="n">${rub(o.sum)}</td></tr>`).join('')}
+ <tr class="tot"><td></td><td></td><td>Итого окна</td><td class="n">${r.q} шт</td><td></td><td class="n">${rub(r.items)}</td></tr>
+ ${r.works.map(w=>`<tr><td></td><td></td><td>${w.n}</td><td class="n">${w.q} ${w.u}</td><td></td><td class="n">${rub(w.c)}</td></tr>`).join('')}
+ ${r.disc?`<tr><td></td><td></td><td>Скидка</td><td></td><td></td><td class="n">−${rub(r.disc)}</td></tr>`:''}
+ </tbody></table>
+ <div class="grand"><span>Итого к оплате</span><b>${rub(r.total)}</b></div>
+ <p>Срок изготовления — ${esc(K.days)} рабочих дней с момента предоплаты и согласования спецификации.<br>Предложение действительно ${esc(K.valid)} дней, до ${ddmm(till)}.</p>
+ <div class="sig"><div>Подготовил: ${esc(PR.name)}</div><div>С конфигурацией и стоимостью согласен (подпись клиента)</div></div>`}
+function kpText(K){const r=calcKP(K),c=kpCli(K);
+ return [`Здравствуйте${c.n?', '+c.n:''}! Отправляю коммерческое предложение № ${K.no} от ${ddmm(pdate(K.date))}.`,'',
+ ...r.it.map((o,i)=>`${i+1}. ${winTitle(o)}, ${String((WT[o.t]||{}).n||'').toLowerCase()} — ${o.q} шт × ${rub(o.unit)} = ${rub(o.sum)}\n   ${winLines(o).slice(1,-1).join('; ')}`),
+ '',...r.works.map(w=>`${w.n}${w.u?`: ${w.q} ${w.u}`:''} — ${rub(w.c)}`),r.disc?`Скидка: −${rub(r.disc)}`:'','',`Итого к оплате: ${rub(r.total)}`,'',
+ `Срок изготовления — ${K.days} рабочих дней. Предложение действует до ${ddmm(addDays(K.date,+K.valid||0))}.`,[PR.name,PR.phone].filter(Boolean).join(', ')].filter((x,i,a)=>!(x===''&&a[i-1]==='')).join('\n').trim()}
+
+/* ---------- PDF: картинка КП (html2canvas) в простом PDF A4 ---------- */
+let h2cP=null;
+const h2c=()=>window.html2canvas?Promise.resolve():h2cP||(h2cP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='vendor/html2canvas.min.js?v='+VERSION;s.onload=res;s.onerror=()=>{h2cP=null;rej()};document.head.append(s)}));
+function jpegsToPdf(pages){/* pages: [{data:Uint8Array,w,h}] — каждая страница A4 595×842 pt */
+ const enc=new TextEncoder(),parts=[],offs=[];let len=0;const add=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
+ const obj=(n,body)=>{offs[n]=len;add(`${n} 0 obj\n`);body();add('\nendobj\n')};
+ add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');const N=pages.length,kids=pages.map((_,i)=>`${3+i*3} 0 R`).join(' ');
+ obj(1,()=>add('<< /Type /Catalog /Pages 2 0 R >>'));obj(2,()=>add(`<< /Type /Pages /Kids [${kids}] /Count ${N} >>`));
+ pages.forEach((p,i)=>{const o=3+i*3,ph=842*p.h/p.w*(595/842)*(842/595);const hh=Math.min(842,595*p.h/p.w),cs=`q 595 0 0 ${hh.toFixed(2)} 0 ${(842-hh).toFixed(2)} cm /Im0 Do Q`;
+  obj(o,()=>add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ${o+1} 0 R >> >> /Contents ${o+2} 0 R >>`));
+  obj(o+1,()=>{add(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.data.length} >>\nstream\n`);add(p.data);add('\nendstream')});
+  obj(o+2,()=>add(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`))});
+ const xref=len,n=3+N*3;add(`xref\n0 ${n}\n0000000000 65535 f \n`+offs.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${n} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+ return new Blob(parts,{type:'application/pdf'})}
+const b64u8=s=>{const b=atob(s.split(',')[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+async function kpPdf(K){await h2c();if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+ const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;background:#fff';host.innerHTML=`<div class="paper">${paperHTML(K)}</div>`;document.body.append(host);
+ try{const el=host.firstChild,sc=2;const cv=await window.html2canvas(el,{scale:sc,backgroundColor:'#fff',logging:false,useCORS:true});
+  /* режем на страницы A4 по высоте, стараясь не резать строки таблицы */
+  const pw=cv.width,ph=Math.floor(pw*842/595),rows=[...el.querySelectorAll('tr,.grand,p,.sig')].map(r=>(r.offsetTop+r.offsetHeight)*sc),pages=[];let y=0;
+  while(y<cv.height-2){let end=Math.min(cv.height,y+ph);if(end<cv.height){const cut=rows.filter(b=>b>y+ph*.4&&b<=end).pop();if(cut)end=Math.ceil(cut)}
+   const c=document.createElement('canvas');c.width=pw;c.height=ph;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,pw,ph);x.drawImage(cv,0,y,pw,end-y,0,0,pw,end-y);
+   pages.push({data:b64u8(c.toDataURL('image/jpeg',.9)),w:pw,h:ph});y=end}
+  return new File([jpegsToPdf(pages)],`КП_${K.no}.pdf`,{type:'application/pdf'})}
+ finally{host.remove()}}
+function markKpSent(K){K.sent=Date.now();saveKps();const m=K.mzId&&MZ.find(x=>x.id===K.mzId);if(m&&m.status!=='sent'){m.status='sent';saveMz()}}
+
+Object.assign(TITLES,{kps:'КП на окна',kp:'КП на окна',win:'Окно',kpdoc:'КП для клиента',wcat:'Каталог окон'});
+Object.assign(CALC,{wcat:'i'});
+Object.assign(SCREENS,{
+kps(){return `<div class="card"><p class="muted" style="margin:0">Соберите окна, поставьте наценку и работы — клиент получит КП от вашего имени в PDF или текстом. Закупку и прибыль клиент не видит.</p></div>
+ <button class="btn w" data-newkp="">+ Новое КП</button>
+ ${card('Мои КП',KPS.length?`<div class="list">${KPS.map(k=>{const r=calcKP(k),c=kpCli(k);return `<button class="item" data-kp="${esc(k.id)}"><span class="ph mzt" style="background:#fff">${k.items[0]?sketch(k.items[0],false):PLACEHOLDER}</span><span class="t"><b>${esc(c.n||'Клиент не указан')}</b><span class="muted">КП № ${esc(k.no)} · ${dshort(k.date)} · окон: ${r.q}</span>${k.sent?'<br><span class="st st0">Отправлено</span>':''}</span><span class="r">${r.total?rub(r.total):'—'}</span></button>`}).join('')}</div>`:'<p class="muted" style="margin:0">КП пока нет.</p>')}`},
+kp(){const K=curK;if(!K||!KPS.includes(K))return '<p class="muted">КП не найдено</p>';const m=K.mzId&&MZ.find(x=>x.id===K.mzId),r=calcKP(K);
+ return `${K.src||+K.srcBuy?`<div class="card est"><span class="st st3">Расчёт от менеджера</span><h2 style="margin:8px 0 4px">${K.src?'КП № '+esc(K.src):'КП менеджера'}</h2><span class="muted sec">${+K.srcBuy?'Закупка по КП менеджера: '+rub(+K.srcBuy)+' · в позициях: '+rub(r.cost):''}</span></div>`:''}
+ ${cliList()}<div class="card">${efld('name','Клиент',kpCli(K).n,'text','Имя клиента','list="cliL" autocomplete="off"')}<div class="grid2">${efld('phone','Телефон',kpCli(K).ph,'tel','+7')}${efld('addr','Адрес',kpCli(K).a)}</div>
+ <div class="grid2">${efld('no','Номер КП',K.no,'text')}<label class="f"><span>Дата</span><span class="in"><input data-e="date" type="date" value="${esc(K.date)}"></span></label></div>
+ ${K.src?'<p class="note" style="margin-bottom:0">Впишите окна из КП менеджера: размеры и закупку за штуку («Цена закупки → Вручную»). Клиент получит КП № '+esc(K.no)+' от вашего имени.</p>':''}</div>
+ ${card('Окна · '+K.items.length,`${K.items.length?`<div class="list">${K.items.map((o,i)=>`<button class="wi" data-win="${i}"><span class="sk">${sketch(o,false)}</span><span class="t"><b>${esc(winTitle(o))}</b>${winLines(o).slice(0,3).map(esc).join('<br>')}<br><span class="muted">${Math.max(1,Math.round(+o.q||1))} шт × <span class="sec">закупка ${rub(winBuy(o))}</span></span></span></button>`).join('')}</div>`:'<p class="muted" style="margin:0 0 10px">Окон пока нет.</p>'}<button class="btn alt w" id="addWin">+ Окно</button>`)}
+ <div class="card"><h2>Наценка, работы, условия</h2>${efld2('kpm','Наценка на окна',K.kpm,'%')}
+ <span class="lbl">Работы в КП</span>${eseg('mount',[['1','Монтаж'],['0','Без монтажа']],K.mount)}${eseg('dem',[['1','Демонтаж старых'],['0','Без демонтажа']],K.dem)}${eseg('deliv',[['1','Доставка'],['0','Самовывоз']],K.deliv)}
+ <p class="note" style="margin-top:-6px">Монтаж ${num(P.w_win,0)} ₽/м², демонтаж ${num(P.w_wdem,0)} ₽/шт, доставка ${num(P.w_deliv,0)} ₽ — меняются в «Ещё → Каталог окон».</p>
+ ${efld2('disc','Скидка клиенту',K.disc,'₽')}<div class="grid2">${efld2('days','Срок изготовления',K.days,'раб. дн.')}${efld2('valid','КП действует',K.valid,'дней')}</div></div>
+ <div id="kres"></div><button class="btn alt danger w" id="kpDel">Удалить КП</button>`},
+win(){const o=curW;if(!o)return '<p class="muted">Окно не найдено</p>';const tp=Object.keys(WT);
+ return `<div class="card"><div id="wsk"></div></div>
+ <div class="card"><span class="lbl">Тип окна</span><div class="pics" data-wt>${tp.map(t=>`<button type="button" data-wtype="${t}" class="${t===o.t?'on':''}"><span class="ph w">${sketch({t,w:1200,h:1400,op:defOp(t)},false)}</span>${WT[t].n}</button>`).join('')}</div>
+ <div class="grid2">${efld2('w','Ширина',o.w,'мм')}${efld2('h','Высота',o.h,'мм')}</div>${efld2('q','Количество',o.q,'шт')}
+ ${(o.op||[]).map((x,i)=>`<span class="lbl">Створка ${i+1}${WT[o.t].door&&i===0?' (дверь)':''}</span>${eseg('op'+i,[['f','Глухая'],['p','Поворотная'],['po','Поворотно-откидная']],x)}`).join('')}
+ <span class="lbl">Цена закупки</span>${eseg('pm',[['cat','По каталогу'],['manual','Вручную, из КП менеджера']],o.pm)}
+ ${o.pm==='manual'?`${efld2('buy','Цена закупки за 1 шт',o.buy,'₽')}${efld('name','Название в КП',o.name,'text',winTitle({...o,name:''}))}${efld('desc','Описание (профиль, стеклопакет)',o.desc||'','text','Профиль: ORTEX Classic 58, белый; СПД 32')}`
+ :['prof','glass','fur','col'].map(sec=>`<span class="lbl">${WSEC[sec][0]}</span><div class="pics">${wcat(sec).map(it=>`<button type="button" data-wsec="${sec}" data-v="${esc(it.id)}" class="${it.id===o[sec]?'on':''}"><span class="ph">${cimg(sec,it)}</span>${esc(it.n)}<span class="muted sec">${cprice(sec,it)}</span></button>`).join('')}</div>`).join('')}
+ <div id="wres" style="margin:0 0 4px"></div><p class="note">Клиент закупку не видит, в КП только ваша цена.</p>
+ <div class="btns"><button class="btn alt danger" id="delWin">Удалить</button><button class="btn" id="doneWin">Готово</button></div></div>`},
+kpdoc(){const K=curK;if(!K)return '';return `<div class="pwrap"><div class="paper">${paperHTML(K)}</div></div>
+ <div class="btns3"><button class="btn alt" id="kpPdf">PDF</button><button class="btn alt" id="kpPdfSend">Отправить PDF</button><button class="btn" id="kpTxt">Текстом</button></div>
+ <p class="note">Так КП выглядит в PDF. Закупка и ваша прибыль в него не попадают. Логотип и данные в шапке — в «Ещё → Профиль».</p>`},
+wcat(){return Object.keys(WSEC).map(sec=>card(WSEC[sec][0],wcat(sec).map((it,i)=>`<div class="sub"><div class="grid2">${fld(`wc.${sec}.${i}.n`,'Название',it.n,'','text')}${fld(`wc.${sec}.${i}.p`,sec==='col'?'Доплата':'Закупка',it.p,sec==='col'?'%':'₽/'+WSEC[sec][1])}</div>${fld(`wc.${sec}.${i}.d`,'Описание',it.d||'','','text')}<button class="btn alt danger w" data-wcdel="${sec}:${i}">Удалить</button></div>`).join('')+`<button class="btn alt w" data-wcadd="${sec}">+ Добавить</button>`)).join('')
+ +card('Работы и наценка по умолчанию',`<div class="grid2">${fld('w_win','Монтаж окон',P.w_win,'₽/м²')}${fld('w_wdem','Демонтаж старого',P.w_wdem,'₽/шт')}${fld('w_deliv','Доставка',P.w_deliv,'₽')}${fld('kpm','Наценка на окна',P.kpm,'%')}</div>`)
+ +`<p class="note">Цены — закупка у завода. Профиль и стеклопакет считаются за м² окна, фурнитура — за открывающуюся створку, цвет — процент к цене окна. Загрузка каталога из Excel будет в следующем этапе.</p>`}
+});
+const efld2=(k,l,v,u)=>`<label class="f"><span>${l}</span><span class="in"><input data-e="${k}" type="number" inputmode="decimal" min="0" value="${esc(v)}"><i>${u}</i></span></label>`;
+function updKP(){const K=curK,el=$('#kres');if(!el||!K)return;const r=calcKP(K),t=r.total||1,mk=r.items-r.cost;
+ el.innerHTML=`<div class="card est"><h2>Итог по КП</h2><table><tr class="sec"><td>Окна, закупка у завода</td><td></td><td>${rub(r.cost)}</td></tr><tr class="sec"><td>Наценка ${num(K.kpm,0)}%</td><td></td><td>${rub(mk)}</td></tr><tr><td>Окна для клиента</td><td>${r.q} шт</td><td>${rub(r.items)}</td></tr>${r.works.map(w=>`<tr><td>${w.n}</td><td>${w.q} ${w.u}</td><td>${rub(w.c)}</td></tr>`).join('')}${r.disc?`<tr><td>Скидка клиенту</td><td></td><td>−${rub(r.disc)}</td></tr>`:''}</table>
+ <div class="total"><span>Итого для клиента</span><b>${rub(r.total)}</b></div>
+ <div class="sec"><div class="bar"><i style="width:${r.cost/t*100}%;background:#6b7a99"></i><i style="width:${Math.max(0,mk-r.disc)/t*100}%;background:#ffb08a"></i><i style="width:${r.ws/t*100}%;background:var(--acc)"></i></div>
+ <div class="legend"><span style="--c:#6b7a99">Закупка</span><span style="--c:#ffb08a">Наценка за вычетом скидки</span><span style="--c:var(--acc)">Работы</span></div>
+ <div class="profit"><span>Моя прибыль <span class="muted">(наценка + работы − скидка)</span></span><b>${rub(r.profit)}</b></div></div>
+ <div class="btns"><button class="btn alt" id="kpView">Смотреть КП</button><button class="btn" id="kpOrder">В заказ</button></div></div>`}
+function updWin(){const o=curW;if(!o||!$('#wsk'))return;const m=1+(+curK.kpm||0)/100;$('#wsk').innerHTML=sketch(o);
+ const b=winBuy(o),a=(+o.w||0)*(+o.h||0)/1e6,op=(o.op||[]).filter(x=>x!=='f').length,pr=wf('prof',o.prof),gl=wf('glass',o.glass),fu=wf('fur',o.fur),cl=wf('col',o.col),q=Math.max(1,Math.round(+o.q||1));
+ $('#wres').innerHTML=(o.pm==='manual'?'':`<table class="sec"><tr><td>Профиль ${esc(pr.n)}</td><td>${num(a,2)} м²</td><td>${rub(a*pr.p)}</td></tr><tr><td>Стеклопакет ${esc(gl.n)}</td><td>${num(a,2)} м²</td><td>${rub(a*gl.p)}</td></tr><tr><td>Фурнитура ${esc(fu.n)}</td><td>${op} ств.</td><td>${rub(op*fu.p)}</td></tr>${+cl.p?`<tr><td>Цвет ${esc(cl.n)}</td><td>+${cl.p}%</td><td></td></tr>`:''}<tr class="sum"><td>Закупка за 1 шт</td><td></td><td>${rub(b)}</td></tr></table>`)
+  +`<p style="margin:8px 0 0">Клиенту: <b>${rub(Math.round(b*m))}</b> за шт${q>1?`, ${rub(Math.round(b*m)*q)} за ${q} шт`:''} <span class="muted">(наценка ${num(curK.kpm,0)}%)</span></p>`}
+function fitPaper(){const p=view.querySelector('.pwrap .paper');if(p)p.style.zoom=(view.clientWidth-32)/794}
+function kpAfter(scr){if(scr==='kp')updKP();if(scr==='win')updWin();if(scr==='kpdoc')fitPaper()}
+function openKp(k){curK=k;go('kp')}
+function kpFromMz(m){const c=m.cid&&cliById(m.cid),k=newKp({cid:m.cid||'',name:c?c.name:m.name,phone:c?c.phone:m.phone,addr:c?c.addr:m.addr,mzId:m.id,src:(m.kp&&m.kp.no)||'',srcBuy:(m.kp&&m.kp.buy)||''});if(m.kp){m.kp.kpId=k.id;saveMz()}openKp(k)}
+
+document.addEventListener('click',e=>{const t=e.target;
+ const nk=t.closest('[data-newkp]');if(nk){close();const c=nk.dataset.newkp&&cliById(nk.dataset.newkp);openKp(newKp(c?{cid:c.id}:{}));return}
+ const kb=t.closest('[data-kp]');if(kb){const k=KPS.find(x=>x.id===kb.dataset.kp);if(k)openKp(k);return}
+ if(t.id==='mzKp'&&curM){const k=curM.kp&&curM.kp.kpId&&KPS.find(x=>x.id===curM.kp.kpId);if(k)openKp(k);else kpFromMz(curM);return}
+ if(t.id==='addWin'&&curK){curW=newWin();const p=curK.items[curK.items.length-1];if(p)Object.assign(curW,{prof:p.prof,glass:p.glass,fur:p.fur,col:p.col,pm:p.pm});curWi=-1;go('win');return}
+ const wb=t.closest('[data-win]');if(wb&&curK){curWi=+wb.dataset.win;curW=clone(curK.items[curWi]);go('win');return}
+ const wt=t.closest('[data-wtype]');if(wt&&curW){curW.t=wt.dataset.wtype;curW.op=defOp(curW.t);render(true);return}
+ const ws=t.closest('[data-wsec]');if(ws&&curW){curW[ws.dataset.wsec]=ws.dataset.v;ws.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===ws));updWin();return}
+ const e2=t.closest('.seg[data-e2] button');if(e2){const k=e2.parentElement.dataset.e2,v=e2.dataset.v,scr=stack[stack.length-1];
+  if(scr==='win'&&curW){if(k.startsWith('op')){curW.op[+k.slice(2)]=v;updWin()}else{curW[k]=v;if(k==='pm')render(true);else updWin()}}
+  else if(scr==='kp'&&curK){curK[k]=v;saveKps();updKP()}return}
+ if(t.id==='doneWin'&&curK&&curW){if(curWi<0)curK.items.push(curW);else curK.items[curWi]=curW;saveKps();stack.pop();render();return}
+ if(t.id==='delWin'&&curK){if(curWi>=0)curK.items.splice(curWi,1);saveKps();stack.pop();render();return}
+ if(t.id==='kpDel'&&curK){if(!confirm(`Удалить КП № ${curK.no}?`))return;KPS.splice(KPS.indexOf(curK),1);saveKps();curK=null;stack.pop();render();toast('КП удалено');return}
+ if(t.id==='kpView'&&curK){if(!curK.items.length){toast('Добавьте хотя бы одно окно');return}go('kpdoc');return}
+ if(t.id==='kpOrder'&&curK){const K=curK,r=calcKP(K),c=kpCli(K),ex=ORD.find(o=>o.kpId===K.id);
+  if(ex){editOrder(ex);curO.sum=r.total;toast('Сумма в заказе обновлена — нажмите «Сохранить»');return}
+  curO=newOrder({status:'agree',what:`Окна ${r.q} шт, КП № ${K.no}`,sum:r.total,kpId:K.id,name:c.n,phone:c.ph,addr:c.a,cid:K.cid});go('order');return}
+ if(t.id==='ordKpOpen'&&curO&&curO.kpId){const k=KPS.find(x=>x.id===curO.kpId);if(k)openKp(k);else toast('КП удалено');return}
+ if(t.id==='kpTxt'&&curK){markKpSent(curK);sheetText(kpText(curK),'КП текстом');return}
+ if((t.id==='kpPdf'||t.id==='kpPdfSend')&&curK){const K=curK,send=t.id==='kpPdfSend',b=t,txt=b.textContent;b.textContent='Готовлю…';b.disabled=true;
+  kpPdf(K).then(f=>{b.textContent=txt;b.disabled=false;
+   if(send&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:f.name}).then(()=>{markKpSent(K);toast('КП отправлено')}).catch(()=>{});return}
+   const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+   if(send)toast('Этот телефон не умеет отправлять файлы из приложения — PDF скачан, отправьте его из «Загрузок»');else toast('PDF сохранён: '+f.name)})
+  .catch(()=>{b.textContent=txt;b.disabled=false;toast('Не удалось сделать PDF. Проверьте интернет при первом запуске или отправьте текстом.')});return}
+ const wa=t.closest('[data-wcadd]');if(wa){const sec=wa.dataset.wcadd;P.wc[sec].push({id:uid(),n:'Новая позиция',d:'',p:0,...(sec==='col'?{hex:'#cccccc'}:{})});savePrice();render(true);return}
+ const wd=t.closest('[data-wcdel]');if(wd){const [sec,i]=wd.dataset.wcdel.split(':');if(P.wc[sec].length<2){toast('Нужна хотя бы одна позиция');return}if(!confirm('Удалить позицию из каталога?'))return;P.wc[sec].splice(+i,1);savePrice();render(true);return}
+});
+view.addEventListener('input',e=>{const t=e.target,k=t.dataset.e;if(!k)return;const scr=stack[stack.length-1];
+ if(scr==='win'&&curW){curW[k]=t.type==='number'?t.value:t.value;updWin()}
+ else if(scr==='kp'&&curK){if(['name','phone','addr'].includes(k)){const cur=kpCli(curK);curK.name=cur.n;curK.phone=cur.ph;curK.addr=cur.a;curK[k]=t.value;
+   if(k==='name'){const c=CLI.find(x=>x.name.trim().toLowerCase()===t.value.trim().toLowerCase());curK.cid=c?c.id:'';if(c){['phone','addr'].forEach(f=>{const el=view.querySelector(`[data-e=${f}]`);const v=c[f];if(el&&!el.value&&v){el.value=v;curK[f]=v}})}}
+   else if(curK.cid){const c=cliById(curK.cid);if(c){c[k]=t.value;saveCli()}}}
+  else curK[k]=t.value;saveKps();updKP()}
+});
+/* клиент из КП попадает в «Клиенты», когда КП открывают для отправки или в заказ */
+const kpCliSave=K=>{if(!K.cid&&(K.name||K.phone)){K.cid=cliResolve(K.name,K.phone,K.addr,'');saveKps()}};
+document.addEventListener('click',e=>{if(['kpView','kpOrder'].includes(e.target.id)&&curK)kpCliSave(curK)},true);
 
 render();
 }
