@@ -194,3 +194,20 @@ nav .plus span{width:50px;height:50px;border:0;box-shadow:0 4px 12px #ff6b2c55}
 .sub{border:1.5px solid var(--line);border-radius:14px;padding:10px 10px 2px;margin-bottom:10px}
 .sub .btn{min-height:40px;margin-bottom:10px}
 .in select{appearance:auto}
+/* v1.3: фото позиций, каталог, сетки */
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph.sm{width:56px;height:42px;flex:none;border-radius:10px;overflow:hidden;display:block}
+.ph.sm svg{width:100%;height:100%}
+.ph.big{display:block;aspect-ratio:16/9;border-radius:14px;overflow:hidden;margin-bottom:10px;background:var(--soft)}
+.ph.big svg{width:100%;height:100%}
+.ph.tl{display:block;height:70px;border-radius:12px;overflow:hidden}
+.ph.tl svg{width:100%;height:100%}
+.upl{display:grid;place-items:center;position:relative}
+.upl input{position:absolute;opacity:0;width:1px;height:1px}
+.btn.danger{color:#d33}
+.sillph{display:flex;gap:10px;align-items:center;margin:-4px 0 8px}
+.sillph img{width:72px;height:54px;object-fit:cover;border-radius:10px;flex:none}
+.sillph .note{margin:0}
+.chips.wrap{flex-wrap:wrap;overflow:visible}
+.seg[data-k=imp]{grid-template-columns:2fr 1fr 1fr}
+.ph.tl{aspect-ratio:auto}
