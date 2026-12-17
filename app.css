@@ -80,7 +80,7 @@ tr.sum td{border-bottom:0;font-weight:700;color:var(--ink)}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:#c5cde0}
 .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}
 .profit{display:flex;justify-content:space-between;align-items:center;background:#ff6b2c22;border:1.5px solid var(--acc);border-radius:16px;padding:12px 14px;margin-top:12px}
-.profit b{font-size:26px;color:var(--acc);font-weight:800}
+.profit b{font-size:18px;color:var(--acc);font-weight:800}
 .btns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:12px}
 .btn{border:0;border-radius:14px;min-height:48px;padding:10px 14px;font-weight:700;background:var(--pri);color:#fff;font-size:15px}
 .btn.alt{background:var(--soft);color:var(--pri)}
@@ -221,3 +221,10 @@ details.kbe .grid2{margin-top:8px}
 .seg[data-k$=".frame"],.seg[data-k$=".cloth"],.seg[data-k$=".fast"]{grid-template-columns:repeat(3,minmax(0,1fr))}
 .seg[data-k$=".frame"] button,.seg[data-k$=".cloth"] button,.seg[data-k$=".fast"] button{font-size:14px;min-height:46px}
 .updbar{border:0;background:var(--acc);color:#fff;font-weight:700;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;text-align:center;font-size:15px}
+
+/* Глаз в шапке: прячет закупку и прибыль, когда клиент рядом */
+.eye{width:44px;height:44px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--mute);display:grid;place-items:center;padding:0;flex:none}
+.eye.on{color:var(--acc);border-color:var(--acc)}
+.priv .sec{filter:blur(7px);user-select:none;pointer-events:none;transition:filter .2s}
+.priv .sec *{pointer-events:none}
+.profit{padding:8px 12px}

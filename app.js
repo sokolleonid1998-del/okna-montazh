@@ -2,7 +2,7 @@
 /* «Сокол» — калькуляторы откосов, подоконников и москитных сеток для монтажников окон ПВХ.
    Этап 1: все данные хранятся только в этом телефоне (localStorage). */
 {
-const VERSION='1.4.6';
+const VERSION='1.4.8';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rub=n=>Math.round(n||0).toLocaleString('ru-RU')+' ₽';
@@ -201,9 +201,10 @@ function netUnit(it){const N=P.net,dl=N.tariff==='dealer',f=byN(N.frames,it.fram
 const netName=it=>{const f=byN(P.net.frames,it.frame);return `Сетка ${+it.w||0}×${+it.h||0}, рамка ${String(it.frame).toLowerCase()}, ${String(it.cloth).toLowerCase()}${f.fix?', крепёж '+String(it.fast).toLowerCase():''}`};
 function calcNet(s){
  const k=1+(+P.markup||0)/100,{rows,add}=rowsBuilder(s.qty||{},k);let A=0;
- s.items.forEach((it,i)=>{const u=netUnit(it),q=Math.max(1,Math.round(+it.q||1));A+=u.a*q;add('n'+i,netName(it),q,'шт',u.p,'o')});
+ s.items.forEach((it,i)=>{const u=netUnit(it),q=Math.max(1,Math.round(+it.q||1)),own=it.pp!==''&&it.pp!=null&&!isNaN(+it.pp);A+=u.a*q;add('n'+i,netName(it),q,'шт',own?+it.pp:u.p,'o')});
  const Qm=rows.reduce((a,x)=>a+x.q,0);
- const works=[{n:nm('w_minst','Установка сетки'),q:Qm,u:'шт',c:Qm*P.w_minst}];
+ const inst=s.inst!==''&&s.inst!=null&&!isNaN(+s.inst)?+s.inst:+P.w_minst||0;
+ const works=[{n:nm('w_minst','Установка сетки'),q:Qm,u:'шт',c:Qm*inst}];
  if(s.trip==='1')works.push({n:nm('w_trip','Выезд'),q:1,u:'',c:+P.w_trip||0});
  const r={rows,Q:Qm,kpis:[[Qm,plural(Qm,'сетка','сетки','сеток')],[num(A,2),'м² всего'],[rub(Qm?sum(rows)/Qm:0),'средняя цена']],
   note:`Цена по тарифу «${(TARIFF.find(t=>t[0]===P.net.tariff)||[,''])[1]}»: (рамка + полотно) × площадь, не меньше ${num(P.net.min,2)} м², + крепёж; вверх до 10 ₽.`,
@@ -252,7 +253,7 @@ const view=$('#view');
 const CALC={slopes:'s',net:'m',settings:'p',item:'i',ans:'an',profile:'pr'};
 function render(keep){
  const scr=stack.length?stack[stack.length-1]:tab,y=view.scrollTop;
- $('#ttl').textContent=scr==='item'&&curItem?(curItem.work?'Работа':'Материал'):TITLES[scr];$('#back').hidden=!stack.length;
+ $('#ttl').textContent=scr==='item'&&curItem?(curItem.work?'Работа':'Материал'):TITLES[scr];$('#back').hidden=!stack.length;$('#eye').hidden=!['slopes','net'].includes(scr);privUI();
  document.querySelectorAll('#nav [data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
  view.dataset.calc=CALC[scr]||'';
  buySig='';wSig='';view.innerHTML=SCREENS[scr]();view.scrollTop=keep?y:0;
@@ -308,12 +309,15 @@ net(){const s=M;return `
  <span class="lbl">Рамка</span>${seg(`items.${i}.frame`,P.net.frames.map(x=>[x.n,esc(x.n)]),it.frame)}
  <span class="lbl">Полотно</span>${seg(`items.${i}.cloth`,P.net.cloths.map(x=>[x.n,esc(x.n)]),it.cloth)}
  ${f.fix?`<span class="lbl">Крепёж</span>${seg(`items.${i}.fast`,P.net.fasts.map(x=>[x.n,esc(x.n)]),it.fast)}`:`<p class="note">Для этой рамки крепёж не считается отдельно.</p>`}
- <p class="note" id="nu-${i}"></p></div>`}).join('')}
+ <label class="f"><span>Цена закупки за 1 шт (можно своя)</span><span class="in sec"><input id="f-items.${i}.pp" data-k="items.${i}.pp" data-opt="1" type="number" inputmode="decimal" min="0" value="${esc(it.pp??'')}" placeholder="${netUnit(it).p}"><i>₽</i></span></label>
+ <p class="note sec" id="nu-${i}"></p></div>`}).join('')}
  <button class="btn w" id="addNet">+ Добавить сетку другого размера</button>
  <div class="card" style="margin-top:12px"><h2>Размер сетки по размеру рамы</h2><p class="note" style="margin-top:0">KBE-образные. Впишите размер рамы и нажмите нужный вариант — сетка добавится в список.</p>
  <div class="grid2">${fld('fw','Ширина рамы',s.fw||'','мм')}${fld('fh','Высота рамы',s.fh||'','мм')}</div>
  <div class="kb">${[['rama','Рама'],['ri','Рама + импост'],['ii','Импост + импост']].map(([t,l])=>`<button class="btn alt" data-kbe="${t}">${l}<small></small></button>`).join('')}</div></div>
- <div class="card" style="margin-top:12px"><span class="lbl">Дополнительно</span>${seg('trip',[['0','Без выезда'],['1','Выезд платный']],s.trip)}
+ <div class="card" style="margin-top:12px"><label class="f"><span>Установка сетки в этом заказе</span><span class="in"><input id="f-inst" data-k="inst" data-opt="1" type="number" inputmode="decimal" min="0" value="${esc(s.inst??'')}" placeholder="${+P.w_minst||0}"><i>₽/шт</i></span></label>
+ <p class="note" style="margin-top:-6px">Серым — цены из прайса. Впишите свою, если в этом заказе цена другая; очистите поле, чтобы вернуть прайс.</p>
+ <span class="lbl">Дополнительно</span>${seg('trip',[['0','Без выезда'],['1','Выезд платный']],s.trip)}
  ${fld('client','Клиент или адрес (необязательно)',s.client,'','text')}
  <div class="btns"><button class="btn alt" id="newCalc">Очистить</button><button class="btn" id="netOrder">Заказать сетки</button></div></div>
  <div class="card" id="buy"></div>${extraCard(s.wq)}<div id="res"></div>`},
@@ -372,8 +376,8 @@ function buyCard(r){
  const sig=r.rows.map(x=>x.key).join('|')+'|'+r.kpis.map(k=>k[1]).join();
  if(sig!==buySig||!$('#buy').innerHTML){buySig=sig;
   $('#buy').innerHTML=`<h2>Материалы, закупка</h2><div class="kpis">${r.kpis.map((k,i)=>`<div><b id="k${i}"></b><span>${k[1]}</span></div>`).join('')}</div><p class="note" id="pnote"></p>
-  <div class="qt">${r.rows.map(x=>`<div class="qr" id="qr-${x.key}"><span class="qn">${esc(x.n)}<small id="qp-${x.key}"></small></span><span class="in qi"><input data-q="${x.key}" type="number" inputmode="decimal" min="0" step="${x.dec?'0.01':'1'}" value="${x.man?esc(x.q):''}" placeholder="${x.auto}"><i>${esc(x.u)}</i></span><b class="qc" id="qc-${x.key}"></b></div>`).join('')}
-  <div class="qr sum"><span class="qn">Итого закупка</span><span></span><b id="qtot"></b></div></div>
+  <div class="qt">${r.rows.map(x=>`<div class="qr" id="qr-${x.key}"><span class="qn">${esc(x.n)}<small class="sec" id="qp-${x.key}"></small></span><span class="in qi"><input data-q="${x.key}" type="number" inputmode="decimal" min="0" step="${x.dec?'0.01':'1'}" value="${x.man?esc(x.q):''}" placeholder="${x.auto}"><i>${esc(x.u)}</i></span><b class="qc sec" id="qc-${x.key}"></b></div>`).join('')}
+  <div class="qr sum"><span class="qn">Итого закупка</span><span></span><b class="sec" id="qtot"></b></div></div>
   <p class="note">Серым — расчётное количество. Впишите своё, если считаете иначе; очистите поле, чтобы вернуть расчёт.</p>`}
  r.rows.forEach(x=>{const row=$('#qr-'+x.key);if(!row)return;row.classList.toggle('man',x.man);row.classList.toggle('zero',!x.q);
   const inp=row.querySelector('input');inp.placeholder=x.auto;if(document.activeElement!==inp)inp.value=x.man?x.q:'';
@@ -383,19 +387,24 @@ function buyCard(r){
  $('#pnote').textContent=r.note||'';
  const tn=$('#tierNote');if(tn&&r.tp)tn.textContent=r.tp.over?`⚠️ Откос шире последней строки прайса (${r.tp.w} мм), взята цена ${r.tp.p} ₽/п.м.`:`Откосы в размер проёма. Цена материала для ширины до ${r.tp.w} мм: ${r.tp.p} ₽/п.м.`;
 }
+/* Режим «при клиенте»: закупка и прибыль размыты, пока монтажник не нажмёт на глаз в шапке. По умолчанию скрыто. */
+let PRIV=load('sokol-priv')!==false;
+const EYE_ON='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+ EYE_OFF='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+function privUI(){document.body.classList.toggle('priv',PRIV);const e=$('#eye');e.innerHTML=PRIV?EYE_OFF:EYE_ON;e.classList.toggle('on',!PRIV)}
 const cur=()=>view.dataset.calc==='m'?M:S;
 function upd(){
  const isS=view.dataset.calc==='s',st=cur(),r=isS?calcSlopes(S):calcNet(M);last=r;lastType=isS?'s':'m';store(isS?'sokol-calc':'sokol-net',st);
  buyCard(r);
  if(!isS)document.querySelectorAll('[data-kbe]').forEach(b=>{const ty=b.dataset.kbe;b.querySelector('small').textContent=+M.fw&&+M.fh?`${(+M.fw)-P.net.kbe[ty]}×${(+M.fh)-P.net.kbe.h}`:''});
- if(!isS)M.items.forEach((it,i)=>{const e=$('#nu-'+i);if(e){const u=netUnit(it);e.textContent=`Закупка: ${rub(u.p)} за шт — ${num(u.m2,0)} ₽/м² × ${num(u.a,2)} м²${u.fx?` + крепёж ${rub(u.fx)}`:''}`}});
+ if(!isS)M.items.forEach((it,i)=>{const e=$('#nu-'+i);if(e){const u=netUnit(it),pin=document.getElementById(`f-items.${i}.pp`);if(pin)pin.placeholder=u.p;const own=it.pp!==''&&it.pp!=null;e.textContent=(own?`Своя цена ${rub(+it.pp)}. По прайсу было бы `:'По прайсу: ')+`${rub(u.p)} за шт — ${num(u.m2,0)} ₽/м² × ${num(u.a,2)} м²${u.fx?` + крепёж ${rub(u.fx)}`:''}`;$(`#qr-n${i}`)?.classList.toggle('man',own)}});
  extraWorks(st.wq).forEach(w=>{const e=document.getElementById('wc-'+w.key);if(e)e.textContent=rub(w.q*w.p)});
  const mk=r.matClient-r.cost,t=r.total||1;
  $('#res').innerHTML=`<div class="card est"><h2>Смета клиенту</h2>${table(r.client,'Материалы')}${table(r.works,'Работы')}
  <div class="total"><span>Итого для клиента</span><b>${rub(r.total)}</b></div>
- <div class="bar"><i style="width:${r.cost/t*100}%;background:#6b7a99"></i><i style="width:${Math.max(0,mk)/t*100}%;background:#ffb08a"></i><i style="width:${r.ws/t*100}%;background:var(--acc)"></i></div>
+ <div class="sec"><div class="bar"><i style="width:${r.cost/t*100}%;background:#6b7a99"></i><i style="width:${Math.max(0,mk)/t*100}%;background:#ffb08a"></i><i style="width:${r.ws/t*100}%;background:var(--acc)"></i></div>
  <div class="legend"><span style="--c:#6b7a99">Закупка ${rub(r.cost)}</span><span style="--c:#ffb08a">Наценка ${rub(mk)}</span><span style="--c:var(--acc)">Работы ${rub(r.ws)}</span></div>
- <div class="profit"><span>Моя прибыль<br><span class="muted">наценка + работы</span></span><b>${rub(r.profit)}</b></div>
+ <div class="profit"><span>Моя прибыль <span class="muted">(наценка + работы)</span></span><b>${rub(r.profit)}</b></div></div>
  <div class="btns"><button class="btn alt" id="showEst">Смета клиенту</button><button class="btn" id="saveCalc">Сохранить</button></div></div>`;
  isS?drawS():drawM();
 }
@@ -475,6 +484,7 @@ function savePhoto(key,file){const fr=new FileReader();fr.onload=()=>{const im=n
 
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab)});
 $('#back').addEventListener('click',()=>{stack.pop();render()});
+$('#eye').addEventListener('click',()=>{PRIV=!PRIV;store('sokol-priv',PRIV);privUI();toast(PRIV?'Закупка и прибыль скрыты':'Закупка и прибыль видны')});
 document.addEventListener('click',e=>{
  const t=e.target;
  if(t===ov){close();return}
@@ -531,7 +541,7 @@ const numv=t=>t.value===''?0:+String(t.value).replace(',','.')||0;
 view.addEventListener('input',e=>{const t=e.target,c=view.dataset.calc;
  if(t.dataset.q){const st=cur(),q=t.dataset.q;if(t.value==='')delete st.qty[q];else st.qty[q]=numv(t);upd();return}
  if(t.dataset.w){const st=cur();if(t.value===''||numv(t)===0)delete st.wq[t.dataset.w];else st.wq[t.dataset.w]=numv(t);upd();return}
- const k=t.dataset.k;if(!k)return;const v=t.type==='number'?numv(t):t.value;
+ const k=t.dataset.k;if(!k)return;const v=t.type==='number'?(t.dataset.opt&&t.value===''?'':numv(t)):t.value;
  if(c==='i'){if(k.startsWith('meta.')){setPath(META,k.slice(5),v);saveMeta()}else{setPath(P,k,v);savePrice()}return}
  if(k==='sill'||k==='thrId'){const n=$('#sp-'+k);if(n)n.innerHTML=sillPh(t.value)}
  if(c==='s'){S[k]=v;upd()}else if(c==='m'){if(k.includes('.'))setPath(M,k,v);else M[k]=v;upd()}else if(c==='p'){P[k]=v;savePrice()}else if(c==='pr'){PR[k]=v;store('sokol-profile',PR)}else if(c==='an'&&curAns){curAns[k]=t.value;saveAns()}
