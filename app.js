@@ -2,7 +2,7 @@
 /* «Сокол» — калькуляторы откосов, подоконников и москитных сеток для монтажников окон ПВХ.
    Этап 1: все данные хранятся только в этом телефоне (localStorage). */
 {
-const VERSION='1.5.2';
+const VERSION='1.5.3';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rub=n=>Math.round(n||0).toLocaleString('ru-RU')+' ₽';
@@ -25,7 +25,8 @@ const SILLS_DEF=[
  {id:'dk2',b:'Danke',n:'Danke',col:'Акрил, декоры 103–112',buy:8400,ret:12600,cap:180,max:700},
  {id:'dk3',b:'Danke',n:'Danke New',col:'Акрил, декоры 115–118',buy:10000,ret:15000,cap:180,max:700},
  {id:'dk4',b:'Danke',n:'Komfort',col:'ПВХ, декоры 201–207',buy:4600,ret:6900,cap:180,max:700},
- {id:'dk5',b:'Danke',n:'Komfort+',col:'ПВХ, декоры 208, 209',buy:5200,ret:7800,cap:180,max:500}];
+ {id:'dk5',b:'Danke',n:'Komfort+',col:'ПВХ, декоры 208, 209',buy:5200,ret:7800,cap:180,max:500},
+ {id:'ru1',b:'Россия',n:'',col:'Белый матовый',buy:1700,ret:0,cap:0}];   // цена от Леонида 17.12.2026; заглушки — впишите в «Материалы и работы»
 /* Материал откоса: цена за п.м. зависит от ширины откоса. [до ширины, мм; ₽/п.м.] */
 const MT_DEF={sandwich:[[250,280],[350,350],[500,480],[700,650]],pvc:[[250,240],[350,300],[500,420],[700,560]],gkl:[[250,90],[350,120],[500,170],[700,230]]};
 const CONS_DEF=[{id:'foam',n:'Пена монтажная',u:'балл.',p:650,a:'foam'},{id:'seal',n:'Герметик белый',u:'туба',p:350,a:'seal'},{id:'screw',n:'Саморез',u:'шт',p:2,a:'screw'}];
@@ -41,13 +42,14 @@ const NET_DEF={sup:'',tariff:'dealer',min:0.5,
 const TARIFF=[['dealer','Дилер'],['retail','Розница'],['galya','Галя'],['mont','Монтаж']];
 const DEF={
  start:120,fprof:180,sys_base:220,sys_cap:260,whip:3000,
- z_edge:100,z_edge_h:200,zTot:1,sillPlus:'1',   // запас наличника на всю деталь: вертикаль / верх и низ (с v1.5.2 — общий, не на сторону); sillPlus — предлагать подоконник = откос + 50 мм
+ z_edge:100,z_edge_h:200,zTot:1,sillPlus:'1',   // запас наличника на всю деталь: вертикаль / верх и низ (с v1.5.3 — общий, не на сторону); sillPlus — предлагать подоконник = откос + 50 мм
  net:NET_DEF,   // москитные сетки под заказ у поставщика (по прайсу «Распил»)
  w_slope:650,w_sill:700,w_thr:600,w_demount:500,w_trip:800,w_mfab:400,w_minst:200,
  mode:'pct',markup:30,meter:900,sillPrice:'markup',
  mt:MT_DEF,sills:SILLS_DEF,cons:CONS_DEF,wx:[]};
 const P=Object.assign(clone(DEF),load('sokol-price')||{});
 ['mt','sills','cons','wx','net'].forEach(k=>{if(!P[k]||typeof P[k]!=='object')P[k]=clone(DEF[k])});
+if(!P.ruSill){if(!P.sills.some(x=>x.id==='ru1'))P.sills.push(clone(SILLS_DEF.find(x=>x.id==='ru1')));P.ruSill=1}
 if(!Array.isArray(P.net.frames))P.net=clone(NET_DEF);
 /* Полотно без толщины: «стандарт 1.4» → «Стандарт», повторы убираем */
 const clothName=n=>{const t=String(n||'').replace(/\s*\d+[.,]\d+\s*$/,'').trim();return t.charAt(0).toUpperCase()+t.slice(1)};
@@ -115,7 +117,7 @@ const newS=()=>({type:'win',w:1400,h:1400,ww:1200,wh:1400,dw:700,dh:2100,door:'r
  mat:'sandwich',edge:'fprof',sill:(P.sills[0]||{}).id,sc:'',tc:'',sd:450,ov:50,thr:'0',thrId:(P.sills[0]||{}).id,td:200,
  zEdge:+P.z_edge,zEdgeH:+P.z_edge_h,zTot:1,dem:'0',trip:'1',client:'',qty:{},wq:{}});
 const S=Object.assign(newS(),load('sokol-calc')||{});
-/* До v1.5.2 запас был «на сторону» — переводим в общий запас на деталь (×2). */
+/* До v1.5.3 запас был «на сторону» — переводим в общий запас на деталь (×2). */
 const zFix=o=>{if(o&&!o.zTot){if(o.zEdge!=null&&o.zEdge!=='')o.zEdge=2*(+o.zEdge||0);if(o.zEdgeH!=null&&o.zEdgeH!=='')o.zEdgeH=2*(+o.zEdgeH||0);o.zTot=1}};
 {const rp=load('sokol-price');if(rp&&!rp.zTot){P.z_edge=rp.z_edge!=null?2*(+rp.z_edge||0):100;P.z_edge_h=rp.z_edge_h!=null?2*(+rp.z_edge_h||0):200;P.zTot=1;store('sokol-price',P)}const rc=load('sokol-calc');if(rc&&!rc.zTot){S.zEdge=rc.zEdge!=null&&rc.zEdge!==''?2*(+rc.zEdge||0):+P.z_edge;S.zEdgeH=rc.zEdgeH!=null&&rc.zEdgeH!==''?2*(+rc.zEdgeH||0):+P.z_edge_h;S.zTot=1;store('sokol-calc',S)}}
 if(S.edge==='nal')S.edge='sys';if(S.zEdgeH==null||S.zEdgeH==='')S.zEdgeH=+P.z_edge_h||200;if(P.z_edge_h==null)P.z_edge_h=200;if(P.sillPlus==null)P.sillPlus='1';if(!S.qty||typeof S.qty!=='object')S.qty={};if(!S.wq)S.wq={};
@@ -297,7 +299,7 @@ const DECORS=[
  ['dk3','115 Батиан — гранит, глянец',DW+'#8f8f8f,#6b6b6b 45%,#a3a3a3 60%,#5e5e5e)'],['dk3','116 Батиан — гранит, матовый',DW+'#858582,#6c6c69 50%,#8a8a87)'],['dk3','117 Лофт',DW+'#a1958b,#887b70 50%,#a59a90)'],['dk3','118 Акапулько — песчаник',DW+'#d1b896,#bb9f7a 50%,#d4bc9b)'],
  ['dk4','201 Комфорт — белый глянец','#fbfbfa'],['dk4','202 Комфорт — белый матовый','#efeee9'],['dk4','203 Комфорт — серый мрамор',DW+'#d9d9d8,#b7b7b6 45%,#dededd)'],['dk4','204 Комфорт — белый дуб',DW+'#ebe3d6,#d9cfbe 50%,#eee6da)'],
  ['dk4','205 Комфорт — золотой дуб',DW+'#c48d45,#a8742f 50%,#c8924b)'],['dk4','206 Комфорт — бежевый мрамор',DW+'#efe0c6,#d9c3a0 45%,#f1e3cb)'],['dk4','207 Комфорт — орех',DW+'#7e5133,#643d23 50%,#835536)'],
- ['dk5','208 Комфорт+ — антрацит','#3a3d42'],['dk5','209 Комфорт+ — графит','#55585d']
+ ['dk5','208 Комфорт+ — антрацит','#3a3d42'],['dk5','209 Комфорт+ — графит','#55585d'],['ru1','Белый матовый','#f0efeb']
 ].map(([g,n,c])=>({g,n,c}));
 const decSw=c=>`<i class="sw" style="background:${c||'repeating-linear-gradient(45deg,#ddd 0 4px,#f4f4f4 4px 8px)'}"></i>`;
 const decOf=(id,name)=>DECORS.find(d=>d.g===id&&d.n===name);
