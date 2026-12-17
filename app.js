@@ -2,7 +2,7 @@
 /* «Сокол» — калькуляторы откосов, подоконников и москитных сеток для монтажников окон ПВХ.
    Этап 1: все данные хранятся только в этом телефоне (localStorage). */
 {
-const VERSION='1.4.8';
+const VERSION='1.4.9';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rub=n=>Math.round(n||0).toLocaleString('ru-RU')+' ₽';
@@ -60,7 +60,7 @@ const nm=(k,d)=>(META[k]&&META[k].n)||d;
 const MATD={sandwich:'Сэндвич-панель 10 мм',pvc:'ПВХ панель 8 мм',gkl:'ГКЛ влагостойкий'};
 const matn=k=>nm('mat_'+k,MATD[k]);
 const sillById=id=>P.sills.find(x=>x.id===id)||P.sills[0]||{id:'',b:'',n:'Подоконник',col:'',buy:0,ret:0,cap:0,max:700};
-const sillName=x=>[x.b,x.n].filter(Boolean).join(' ');
+const sillName=x=>(x.b&&x.n&&x.b.toLowerCase()===x.n.toLowerCase()?[x.b]:[x.b,x.n]).filter(Boolean).join(' ');
 const unit=(u,q)=>u==='хлыст'?plural(Math.round(q),'хлыст','хлыста','хлыстов'):u;
 const tierPrice=(mat,D)=>{const t=(P.mt[mat]||[]).map(r=>[+r[0]||0,+r[1]||0]).filter(r=>r[0]>0).sort((a,b)=>a[0]-b[0]);if(!t.length)return{p:0,w:0,over:false};const f=t.find(r=>r[0]>=D);return f?{p:f[1],w:f[0],over:false}:{p:t[t.length-1][1],w:t[t.length-1][0],over:true}};
 
@@ -110,7 +110,7 @@ const extraWorks=wq=>P.wx.map(w=>({key:w.id,n:w.n,u:w.u||'шт',p:+w.p||0,q:Math
 /* type: win — окно, bal — балконный блок (окно + дверь, верх на одном уровне)
    what: both — откосы + подоконник, s3 — только откосы 3 стороны, s4 — откосы 4 стороны (окно), sill — только подоконник, none — без откосов и подоконника */
 const newS=()=>({type:'win',w:1400,h:1400,ww:1200,wh:1400,dw:700,dh:2100,door:'r',d:400,q:1,what:'both',
- mat:'sandwich',edge:'fprof',sill:(P.sills[0]||{}).id,sc:'',sd:450,ov:50,thr:'0',thrId:(P.sills[0]||{}).id,td:200,
+ mat:'sandwich',edge:'fprof',sill:(P.sills[0]||{}).id,sc:'',tc:'',sd:450,ov:50,thr:'0',thrId:(P.sills[0]||{}).id,td:200,
  zEdge:+P.z_edge,dem:'0',trip:'1',client:'',qty:{},wq:{}});
 const S=Object.assign(newS(),load('sokol-calc')||{});
 if(S.edge==='nal')S.edge='sys';if(!S.qty||typeof S.qty!=='object')S.qty={};if(!S.wq)S.wq={};
@@ -163,7 +163,7 @@ function calcSlopes(s){
   add('sill',`Подоконник ${sillName(sx)}${s.sc?' ('+s.sc+')':''}, ${w} мм`,+sillLen.toFixed(2),'п.м.',(+sx.buy||0)*w/1000,'o',{dec:1,...(P.sillPrice==='retail'&&+sx.ret?{cl:(+sx.ret)*w/1000}:{}),L,w});
   add('caps','Заглушки к подоконнику',Q,'компл.',+sx.cap||0,'o')}
  if(thr){const tx=sillById(s.thrId),w=pd(s.td);thrLen=sd.thrW*Q/1000;
-  add('thr',`Порог ${sillName(tx)}, ${w} мм`,+thrLen.toFixed(2),'п.м.',(+tx.buy||0)*w/1000,'o',{dec:1,...(P.sillPrice==='retail'&&+tx.ret?{cl:(+tx.ret)*w/1000}:{}),w})}
+  add('thr',`Порог ${sillName(tx)}${s.tc?' ('+s.tc+')':''}, ${w} мм`,+thrLen.toFixed(2),'п.м.',(+tx.buy||0)*w/1000,'o',{dec:1,...(P.sillPrice==='retail'&&+tx.ret?{cl:(+tx.ret)*w/1000}:{}),w})}
  const autoC={foam:Math.ceil(Q*((slopes?.5:0)+(sill?.25:0)+(thr?.25:0))),seal:(slopes||sill||thr)?Math.ceil(Q*.5):0,screw:slopes?Math.ceil(len/.3):0};
  P.cons.forEach(c=>add('c_'+c.id,c.n||'Расходник',c.a?autoC[c.a]||0:0,c.u||'шт',+c.p||0,'o',{cons:1}));
  const meter=P.mode==='meter'&&slopes;
@@ -265,8 +265,33 @@ const pics=(k,opts,v)=>`<div class="pics" data-k="${k}">${opts.map(([a,l,key,art
 const fld=(k,l,v,u,t='number')=>`<label class="f"><span>${l}</span><span class="in"><input id="f-${esc(k)}" data-k="${esc(k)}" type="${t}" ${t==='number'?'inputmode="decimal" min="0"':''} value="${esc(v)}">${u?`<i>${u}</i>`:''}</span></label>`;
 const soon=(icon,h,t)=>`<div class="card soon"><svg viewBox="0 0 24 24">${icon}</svg><h2>${h}</h2><p class="muted">${t}</p></div>`;
 const dstr=ts=>{const d=new Date(ts);return d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'})+', '+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})};
-const sillSelect=(k,v)=>{const br=[...new Set(P.sills.map(x=>x.b||'Другие'))];
- return `<label class="f"><span>${k==='sill'?'Подоконник':'Порог'}</span><span class="in"><select data-k="${k}" id="f-${k}">${br.map(b=>`<optgroup label="${esc(b)}">${P.sills.filter(x=>(x.b||'Другие')===b).map(x=>`<option value="${esc(x.id)}" ${x.id===v?'selected':''}>${esc(sillName(x))} · ${num(x.buy,0)} ₽/м²</option>`).join('')}</optgroup>`).join('')}</select></span></label>
+/* Декоры (цвета) подоконников: g — серия из прайса, c — образец цвета. Danke — коды из каталога, Crystallit — по группам прайса. */
+const DW='linear-gradient(135deg,';
+const DECORS=[
+ ['cr1','Белый сатин','#f4f3ef'],['cr1','Белый глянцевый',DW+'#fff,#e6e9ed 50%,#fff)'],['cr1','Мрамор глянцевый',DW+'#f1f0ee,#d9d8d6 40%,#f4f3f1 60%,#cfcfcd)'],['cr1','Белый матовый','#f0efeb'],['cr1','Антрацит','#3b3f45'],
+ ['cr1','Белый дуб матовый',DW+'#e9e2d6,#d8cfbf 50%,#ebe4d8)'],['cr1','Венге матовый',DW+'#4a3427,#2f2018 50%,#4b3428)'],['cr1','Мрамор матовый',DW+'#e6e5e2,#cbcac7 45%,#e9e8e5 60%,#c4c3c0)'],
+ ['cr2','Белый дуб глянцевый',DW+'#efe8dc,#dcd3c3 50%,#f1eadf)'],['cr2','Дуб натуральный',DW+'#d2a971,#b98a52 50%,#d6ae77)'],['cr2','Бристол',DW+'#cdbfa9,#b4a58d 50%,#d1c3ad)'],['cr2','Орех',DW+'#8a5a36,#6e4426 50%,#8e5e39)'],
+ ['cr2','Золотой дуб',DW+'#c98d45,#a96f2e 50%,#cd924b)'],['cr2','Венге глянцевый',DW+'#4e372a,#2c1e16 50%,#52392c)'],['cr2','Палермо',DW+'#b39a7c,#957b5d 50%,#b79e80)'],['cr2','Махагон матовый',DW+'#8a3324,#6a2418 50%,#8e3727)'],
+ ['cr3','Чёрный бархат','#1d1e21'],['cr3','Глория глянцевый',DW+'#e8e2da,#bfb4a6 45%,#ece6de 60%,#b3a798)'],['cr3','Бетон матовый',DW+'#a7a6a2,#8e8d89 50%,#acaba7)'],['cr3','Графит клин тач','#4a4d52'],['cr3','Альпийский шифер',DW+'#6d6f70,#545657 50%,#727475)'],
+ ['dk1','101 Лучидо Бьянко — белый глянец','#fbfbfa'],['dk1','102 Сатин Бьянко — белый матовый','#efeee9'],['dk1','113 Лалберо STD — золотое дерево',DW+'#c99a5c,#b0803f 50%,#cc9e61)'],['dk1','114 Мармор STD — светлый мрамор',DW+'#e5e2da,#cfcbc2 45%,#e8e5de)'],
+ ['dk2','103 Мармор Классико — серый мрамор',DW+'#d9d9d8,#b7b7b6 45%,#dededd 60%,#aeaeae)'],['dk2','104 Лалберо Бьянко — белое дерево',DW+'#ebe3d6,#d9cfbe 50%,#eee6da)'],['dk2','105 Лалберо Классико — светлый дуб',DW+'#dcb78c,#c49a68 50%,#dfbb91)'],
+ ['dk2','106 Крем де Турке — бежевый мрамор',DW+'#efe0c6,#d9c3a0 45%,#f1e3cb)'],['dk2','107 Лалберо Бруно — дуб, глянец',DW+'#9a6236,#7a4722 50%,#a0683a)'],['dk2','108 Лалберо Бруно — дуб, матовый',DW+'#8f5c35,#744624 50%,#935f38)'],
+ ['dk2','109 Венге — глянец',DW+'#4f382b,#2e2018 50%,#553c2e)'],['dk2','110 Венге — матовый',DW+'#4a3428,#33241b 50%,#4c362a)'],['dk2','111 Оникс Розе — розовый оникс',DW+'#e9cbc0,#d4aa9b 45%,#eccfc4)'],['dk2','112 Махагон — красное дерево',DW+'#8b3a2b,#6a271b 50%,#90402f)'],
+ ['dk3','115 Батиан — гранит, глянец',DW+'#8f8f8f,#6b6b6b 45%,#a3a3a3 60%,#5e5e5e)'],['dk3','116 Батиан — гранит, матовый',DW+'#858582,#6c6c69 50%,#8a8a87)'],['dk3','117 Лофт',DW+'#a1958b,#887b70 50%,#a59a90)'],['dk3','118 Акапулько — песчаник',DW+'#d1b896,#bb9f7a 50%,#d4bc9b)'],
+ ['dk4','201 Комфорт — белый глянец','#fbfbfa'],['dk4','202 Комфорт — белый матовый','#efeee9'],['dk4','203 Комфорт — серый мрамор',DW+'#d9d9d8,#b7b7b6 45%,#dededd)'],['dk4','204 Комфорт — белый дуб',DW+'#ebe3d6,#d9cfbe 50%,#eee6da)'],
+ ['dk4','205 Комфорт — золотой дуб',DW+'#c48d45,#a8742f 50%,#c8924b)'],['dk4','206 Комфорт — бежевый мрамор',DW+'#efe0c6,#d9c3a0 45%,#f1e3cb)'],['dk4','207 Комфорт — орех',DW+'#7e5133,#643d23 50%,#835536)'],
+ ['dk5','208 Комфорт+ — антрацит','#3a3d42'],['dk5','209 Комфорт+ — графит','#55585d']
+].map(([g,n,c])=>({g,n,c}));
+const decSw=c=>`<i class="sw" style="background:${c||'repeating-linear-gradient(45deg,#ddd 0 4px,#f4f4f4 4px 8px)'}"></i>`;
+const decOf=(id,name)=>DECORS.find(d=>d.g===id&&d.n===name);
+/* Окно выбора подоконника: все серии и цвета, поиск по коду и названию. k — sill (подоконник) или thrId (порог). */
+function sheetDecor(k){const cur=k==='sill'?S.sc:S.tc,curId=S[k];
+ const grp=[...new Set(P.sills.map(x=>x.b||'Другие'))].map(b=>`<div class="dgb">${esc(b)}</div>`+P.sills.filter(x=>(x.b||'Другие')===b).map(x=>{const ds=DECORS.filter(d=>d.g===x.id);
+  const items=(ds.length?ds:[{n:'',c:''}]).map(d=>`<button class="dec${x.id===curId&&(d.n||'')===(cur||'')?' on':''}" data-dec="${esc(k)}" data-g="${esc(x.id)}" data-n="${esc(d.n)}" data-s="${esc((sillName(x)+' '+d.n).toLowerCase())}">${decSw(d.c)}<span>${d.n?esc(d.n):'Цвет не указан'}</span></button>`).join('');
+  return `<div class="dgs" data-sg><div class="dgh">${esc(sillName(x))} <span class="muted sec">· ${num(x.buy,0)} ₽/м²</span></div><div class="decs">${items}</div></div>`}).join('')).join('');
+ open(`<h3>${k==='sill'?'Подоконник':'Порог'}: серия и цвет</h3><input class="dsearch" id="decQ" type="search" placeholder="Поиск: код или цвет" autocomplete="off"><div id="decL">${grp}</div><p class="note">Цвета и коды — по каталогам Crystallit и Danke. Свою серию можно добавить в «Ещё → Материалы и работы».</p>`)}
+const sillSelect=(k,v)=>{const x=sillById(v),c=k==='sill'?S.sc:S.tc,d=decOf(x.id,c);
+ return `<label class="f"><span>${k==='sill'?'Подоконник':'Порог'}</span><button type="button" class="decpick" data-decopen="${k}">${decSw(d?d.c:'')}<span><b>${esc(c||'Выберите цвет')}</b><small>${esc(sillName(x))} <span class="sec">· ${num(x.buy,0)} ₽/м²</span></small></span><em>›</em></button></label>
  <div class="sillph" id="sp-${k}">${sillPh(v)}</div>`};
 const sillPh=id=>{const x=sillById(id);return `${PH['sill_'+x.id]?`<img alt="" src="${PH['sill_'+x.id]}">`:''}<span class="note">${esc(x.col||'')}</span>`};
 const tiles=sheet=>`<div class="tiles"><button class="tile" ${sheet?'data-new="slopes"':'data-go="slopes"'}><span class="ph tl">${ART.sill_w}</span><b>Откосы и подоконник</b>${sheet?'':'<span class="muted">Окно, балконный блок</span>'}</button>
@@ -294,7 +319,6 @@ slopes(){const s=S,what=whatOk(s),bal=s.type==='bal',sl=['both','s3','s4'].inclu
  ${s.edge!=='none'?`<div class="grid2">${fld('zEdge',(s.edge==='sys'?'Откосная система':'F-профиль')+': запас на каждую сторону',s.zEdge,'мм')}<div></div></div>`:''}
  <p class="note">${s.edge==='sys'?'Откосная система из двух частей: основание и крышка. ':''}Стартовый профиль: по периметру проёма + куски по глубине откоса сверху и снизу каждого вертикального откоса.</p>`:''}
  ${si?`${sillSelect('sill',s.sill)}
- ${fld('sc','Цвет / декор (для сметы)',s.sc,'','text')}
  <div class="grid2">${fld('sd','Ширина (глубина)',s.sd,'мм')}${fld('ov',bal?'Заход в стену':'Заход с каждой стороны',s.ov,'мм')}</div>
  <p class="note">Цена считается по ширине из прайса с шагом 50 мм, заглушки — 1 комплект на проём.${bal?' Подоконник под окном: ширина окна + заход со стороны стены.':''}</p>`:''}
  ${bal&&s.thr==='1'?`${sillSelect('thrId',s.thrId)}<div class="grid2">${fld('td','Ширина порога',s.td,'мм')}<div></div></div><p class="note">Длина порога = ширина двери.</p>`:''}
@@ -490,6 +514,8 @@ document.addEventListener('click',e=>{
  if(t===ov){close();return}
  const tt=t.closest('[data-toast]');if(tt){toast(tt.dataset.toast);return}
  const nw=t.closest('[data-new]');if(nw){close();if(nw.dataset.new==='net'){const p=M.items[0]||{};Object.assign(M,newM());Object.assign(M.items[0],{frame:p.frame||M.items[0].frame,cloth:p.cloth||M.items[0].cloth,fast:p.fast||M.items[0].fast})}else Object.assign(S,newS(),{type:S.type,what:S.what,mat:S.mat,edge:S.edge,sill:S.sill});tab='home';stack=[nw.dataset.new];render();return}
+ const dO=t.closest('[data-decopen]');if(dO){sheetDecor(dO.dataset.decopen);return}
+ const dc=t.closest('[data-dec]');if(dc){const k=dc.dataset.dec;S[k]=dc.dataset.g;S[k==='sill'?'sc':'tc']=dc.dataset.n;close();render(true);return}
  const g=t.closest('[data-go]');if(g){close();go(g.dataset.go);return}
  const sb=t.closest('.seg[data-k] button,.pics[data-k] button');
  if(sb){const k=sb.parentElement.dataset.k,v=sb.dataset.v;sb.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===sb));
@@ -536,7 +562,7 @@ document.addEventListener('click',e=>{
  if(t.id==='doInstall'&&installEvt){installEvt.prompt();installEvt=null;return}
 });
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.photo&&t.files&&t.files[0])savePhoto(t.dataset.photo,t.files[0])});
-sh.addEventListener('input',e=>{if(e.target.id==='msg')msgLinks()});
+sh.addEventListener('input',e=>{if(e.target.id==='msg')msgLinks();if(e.target.id==='decQ'){const q=e.target.value.trim().toLowerCase();sh.querySelectorAll('[data-dec]').forEach(b=>b.hidden=!!q&&!b.dataset.s.includes(q));sh.querySelectorAll('[data-sg]').forEach(g=>g.hidden=![...g.querySelectorAll('[data-dec]')].some(b=>!b.hidden));sh.querySelectorAll('.dgb').forEach(h=>{let n=h.nextElementSibling,vis=false;while(n&&!n.classList.contains('dgb')){if(!n.hidden)vis=true;n=n.nextElementSibling}h.hidden=!vis})}});
 const numv=t=>t.value===''?0:+String(t.value).replace(',','.')||0;
 view.addEventListener('input',e=>{const t=e.target,c=view.dataset.calc;
  if(t.dataset.q){const st=cur(),q=t.dataset.q;if(t.value==='')delete st.qty[q];else st.qty[q]=numv(t);upd();return}

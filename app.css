@@ -228,3 +228,16 @@ details.kbe .grid2{margin-top:8px}
 .priv .sec{filter:blur(7px);user-select:none;pointer-events:none;transition:filter .2s}
 .priv .sec *{pointer-events:none}
 .profit{padding:8px 12px}
+
+/* Выбор подоконника по цвету */
+.decpick{display:flex;align-items:center;gap:10px;width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:8px 12px;min-height:56px;text-align:left;color:var(--ink);font:inherit}
+.decpick>span{flex:1;display:flex;flex-direction:column;min-width:0}.decpick b{font-size:15px}.decpick small{color:var(--mute);font-size:13px}.decpick em{font-style:normal;font-size:22px;color:var(--mute)}
+.sw{width:34px;height:34px;border-radius:8px;flex:none;border:1px solid #0002;display:block}
+.dsearch{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;font-size:16px;background:var(--card);color:var(--ink);margin-bottom:6px;position:sticky;top:-10px;z-index:1}
+.dgb{font-weight:800;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:14px 0 2px}
+.dgh{font-weight:700;margin:8px 0 6px}
+.decs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.dec{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:6px 8px;text-align:left;font:inherit;font-size:13px;line-height:1.2;color:var(--ink);min-height:48px}
+.dec .sw{width:28px;height:28px}
+.dec.on{border-color:var(--pri);background:var(--soft)}
+.dec[hidden],.dgs[hidden],.dgb[hidden]{display:none}
