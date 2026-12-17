@@ -2,7 +2,7 @@
 /* «Сокол» — калькуляторы откосов, подоконников и москитных сеток для монтажников окон ПВХ.
    Этап 1: все данные хранятся только в этом телефоне (localStorage). */
 {
-const VERSION='1.4.3';
+const VERSION='1.4.4';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rub=n=>Math.round(n||0).toLocaleString('ru-RU')+' ₽';
@@ -432,13 +432,13 @@ function drawM(){
  const svg=$('#pic');if(!svg)return;
  const it0=M.items[0]||newNet(),W=Math.max(200,+it0.w||0),H=Math.max(200,+it0.h||0),imp=false,fw=Math.max(W,H)*.035,fs=Math.max(W,H)/14;
  const fn=String(it0.frame||'').toLowerCase(),col=fn.includes('корич')?'#6b4226':fn.includes('сер')?'#8a9099':'#ffffff';
- svg.setAttribute('viewBox',`${-W*.6} ${-fs*2.4} ${W*2.2} ${H+fs*3.2}`);
+ svg.setAttribute('viewBox',`${-W*.6} ${-fw*2.2-fs*2} ${W*2.2} ${H+fw*4.4+fs*2.4}`);
  let mesh='';for(let x=fw;x<W-fw;x+=W/14)mesh+=`M${x},${fw}V${H-fw}`;for(let y=fw;y<H-fw;y+=W/14)mesh+=`M${fw},${y}H${W-fw}`;
- svg.innerHTML=`<rect x="0" y="0" width="${W}" height="${H}" fill="#7d8796" opacity=".5"/><path d="${mesh}" stroke="#3d4654" stroke-width="${W/500}"/>
- <rect x="${fw/2}" y="${fw/2}" width="${W-fw}" height="${H-fw}" fill="none" stroke="#2b3240" stroke-width="${fw+W/40}"/><rect x="${fw/2}" y="${fw/2}" width="${W-fw}" height="${H-fw}" fill="none" stroke="${col}" stroke-width="${fw}"/>
+ svg.innerHTML=`<rect x="${-fw*2.2}" y="${-fw*2.2}" width="${W+fw*4.4}" height="${H+fw*4.4}" rx="${fw*.6}" fill="#c3ccd8"/><rect x="0" y="0" width="${W}" height="${H}" fill="#e8edf3"/><rect x="0" y="0" width="${W}" height="${H}" fill="#7d8796" opacity=".35"/><path d="${mesh}" stroke="#3d4654" stroke-width="${W/500}"/>
+ <rect x="${fw/2}" y="${fw/2}" width="${W-fw}" height="${H-fw}" fill="none" stroke="#2b3240" stroke-width="${fw+W/30}"/><rect x="${fw/2}" y="${fw/2}" width="${W-fw}" height="${H-fw}" fill="none" stroke="${col}" stroke-width="${fw}"/>
  ${imp?`<rect x="0" y="${H/2-fw/2}" width="${W}" height="${fw}" fill="${col}"/>`:''}
  ${[[0,0],[W,0],[0,H],[W,H]].map(([x,y])=>`<rect x="${x-fw*.9}" y="${y-fw*.9}" width="${fw*1.8}" height="${fw*1.8}" rx="${fw*.3}" fill="#a0a8b4"/>`).join('')}
- ${dimH(0,W,-fs*1.1,`${+it0.w||0} мм`,fs)}${dimV(0,H,W+fs*.9,`${+it0.h||0} мм`,fs)}`;
+ ${dimH(0,W,-fw*2.2-fs*.7,`${+it0.w||0} мм`,fs)}${dimV(0,H,W+fw*2.2+fs*.6,`${+it0.h||0} мм`,fs)}`;
 }
 
 /* ---------- смета текстом ---------- */
