@@ -2,7 +2,7 @@
 /* «Сокол» — калькуляторы откосов, подоконников и москитных сеток для монтажников окон ПВХ.
    Этап 1: все данные хранятся только в этом телефоне (localStorage). */
 {
-const VERSION='1.5.1';
+const VERSION='1.5.2';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rub=n=>Math.round(n||0).toLocaleString('ru-RU')+' ₽';
@@ -41,7 +41,7 @@ const NET_DEF={sup:'',tariff:'dealer',min:0.5,
 const TARIFF=[['dealer','Дилер'],['retail','Розница'],['galya','Галя'],['mont','Монтаж']];
 const DEF={
  start:120,fprof:180,sys_base:220,sys_cap:260,whip:3000,
- z_edge:100,z_edge_h:200,zTot:1,sillPlus:'1',   // запас наличника на всю деталь: вертикаль / верх и низ (с v1.5.1 — общий, не на сторону); sillPlus — предлагать подоконник = откос + 50 мм
+ z_edge:100,z_edge_h:200,zTot:1,sillPlus:'1',   // запас наличника на всю деталь: вертикаль / верх и низ (с v1.5.2 — общий, не на сторону); sillPlus — предлагать подоконник = откос + 50 мм
  net:NET_DEF,   // москитные сетки под заказ у поставщика (по прайсу «Распил»)
  w_slope:650,w_sill:700,w_thr:600,w_demount:500,w_trip:800,w_mfab:400,w_minst:200,
  mode:'pct',markup:30,meter:900,sillPrice:'markup',
@@ -115,7 +115,7 @@ const newS=()=>({type:'win',w:1400,h:1400,ww:1200,wh:1400,dw:700,dh:2100,door:'r
  mat:'sandwich',edge:'fprof',sill:(P.sills[0]||{}).id,sc:'',tc:'',sd:450,ov:50,thr:'0',thrId:(P.sills[0]||{}).id,td:200,
  zEdge:+P.z_edge,zEdgeH:+P.z_edge_h,zTot:1,dem:'0',trip:'1',client:'',qty:{},wq:{}});
 const S=Object.assign(newS(),load('sokol-calc')||{});
-/* До v1.5.1 запас был «на сторону» — переводим в общий запас на деталь (×2). */
+/* До v1.5.2 запас был «на сторону» — переводим в общий запас на деталь (×2). */
 const zFix=o=>{if(o&&!o.zTot){if(o.zEdge!=null&&o.zEdge!=='')o.zEdge=2*(+o.zEdge||0);if(o.zEdgeH!=null&&o.zEdgeH!=='')o.zEdgeH=2*(+o.zEdgeH||0);o.zTot=1}};
 {const rp=load('sokol-price');if(rp&&!rp.zTot){P.z_edge=rp.z_edge!=null?2*(+rp.z_edge||0):100;P.z_edge_h=rp.z_edge_h!=null?2*(+rp.z_edge_h||0):200;P.zTot=1;store('sokol-price',P)}const rc=load('sokol-calc');if(rc&&!rc.zTot){S.zEdge=rc.zEdge!=null&&rc.zEdge!==''?2*(+rc.zEdge||0):+P.z_edge;S.zEdgeH=rc.zEdgeH!=null&&rc.zEdgeH!==''?2*(+rc.zEdgeH||0):+P.z_edge_h;S.zTot=1;store('sokol-calc',S)}}
 if(S.edge==='nal')S.edge='sys';if(S.zEdgeH==null||S.zEdgeH==='')S.zEdgeH=+P.z_edge_h||200;if(P.z_edge_h==null)P.z_edge_h=200;if(P.sillPlus==null)P.sillPlus='1';if(!S.qty||typeof S.qty!=='object')S.qty={};if(!S.wq)S.wq={};
@@ -452,7 +452,9 @@ function cutText(){const r=calcSlopes(S),L=[`Заявка на распил`,r.t
 /* Подсказка: подоконник на 50 мм шире откоса. Выключается в «Ещё → Настройки». */
 let sillSug=0;
 function sillSuggest(){if(P.sillPlus==='0'||view.dataset.calc!=='s')return;const w=whatOk(S);if(w!=='both')return;const d=+S.d||0;if(!d)return;const v=d+50;if(+S.sd===v)return;sillSug=v;
- open(`<h3>Поменять подоконник?</h3><p>Откос ${d} мм. Поставить подоконник <b>${v} мм</b> (откос + 50 мм)? Сейчас ${+S.sd||0} мм.</p><div class="btns"><button class="btn alt" id="sillNo">Оставить ${+S.sd||0}</button><button class="btn" id="sillYes">Да, ${v} мм</button></div><p class="note">Отключить подсказку: «Ещё → Настройки».</p>`)}
+ open(`<h3>Поменять подоконник?</h3><p>Откос ${d} мм. Предлагаем подоконник <b>${v} мм</b> (откос + 50 мм). Сейчас ${+S.sd||0} мм. Можно вписать свой размер.</p>
+ <label class="f"><span>Ширина подоконника</span><span class="in"><input id="sillSugIn" type="number" inputmode="decimal" min="0" value="${v}"><i>мм</i></span></label>
+ <div class="btns"><button class="btn alt" id="sillNo">Оставить ${+S.sd||0}</button><button class="btn" id="sillYes">Применить</button></div><p class="note">Отключить подсказку: «Ещё → Настройки».</p>`)}
 function upd(){
  const isS=view.dataset.calc==='s',st=cur(),r=isS?calcSlopes(S):calcNet(M);last=r;lastType=isS?'s':'m';store(isS?'sokol-calc':'sokol-net',st);
  buyCard(r);
@@ -576,7 +578,7 @@ document.addEventListener('click',e=>{
  const am=t.closest('[data-addm]');if(am){const o=addMatOpts()[+am.dataset.addm];const st=cur();st.xm=st.xm||[];st.xm.push({id:uid(),n:o.n,u:o.u,p:o.p});close();upd();toast('Добавлено: '+o.n);return}
  if(t.id==='addOwn'){const n=$('#xmN').value.trim();if(!n){toast('Впишите название');return}const st=cur();st.xm=st.xm||[];st.xm.push({id:uid(),n,u:$('#xmU').value.trim()||'шт',p:+String($('#xmP').value).replace(',','.')||0});close();upd();toast('Добавлено: '+n);return}
  if(t.id==='cutOrder'){sheetText(cutText(),'Заявка на распил');return}
- if(t.id==='sillYes'){S.sd=sillSug;close();render(true);toast('Подоконник '+sillSug+' мм');return}
+ if(t.id==='sillYes'){const iv=+String(($('#sillSugIn')||{}).value||'').replace(',','.');const v=iv>0?Math.round(iv):sillSug;S.sd=v;close();render(true);toast('Подоконник '+v+' мм');return}
  if(t.id==='sillNo'){close();return}
  if(t.id==='newCalc'){if(view.dataset.calc==='m')Object.assign(M,newM());else Object.assign(S,newS());render();toast('Поля сброшены');return}
  if(t.id==='addNet'){const p=M.items[M.items.length-1];M.items.push({...newNet(),frame:p.frame,cloth:p.cloth,fast:p.fast});M.qty={};render(true);return}
@@ -619,6 +621,7 @@ view.addEventListener('input',e=>{const t=e.target,c=view.dataset.calc;
  if(c==='s'){S[k]=v;upd()}else if(c==='m'){if(k.includes('.'))setPath(M,k,v);else M[k]=v;upd()}else if(c==='p'){P[k]=v;savePrice()}else if(c==='pr'){PR[k]=v;store('sokol-profile',PR)}else if(c==='an'&&curAns){curAns[k]=t.value;saveAns()}
 });
 view.addEventListener('focusin',e=>{if(e.target.type==='number')setTimeout(()=>e.target.select(),0)});
+sh.addEventListener('focusin',e=>{if(e.target.type==='number')setTimeout(()=>e.target.select(),0)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden)close()});
 
 /* ---------- установка как приложение ---------- */
