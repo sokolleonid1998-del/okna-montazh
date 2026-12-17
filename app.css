@@ -212,3 +212,11 @@ nav .plus span{width:50px;height:50px;border:0;box-shadow:0 4px 12px #ff6b2c55}
 .seg[data-k=imp]{grid-template-columns:2fr 1fr 1fr}
 .ph.tl{aspect-ratio:auto}
 .seg[data-k$=".imp"]{grid-template-columns:2fr 1fr 1fr}
+details.kbe{margin:0 0 10px;border:1.5px dashed var(--line);border-radius:12px;padding:8px 10px}
+details.kbe summary{font-size:14px;font-weight:600;color:var(--pri);cursor:pointer}
+details.kbe .grid2{margin-top:8px}
+.kb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.kb .btn{min-height:52px;padding:6px;font-size:13px;line-height:1.2}
+.kb .btn small{display:block;font-weight:500;font-size:12px;margin-top:2px}
+.seg[data-k$=".frame"],.seg[data-k$=".cloth"],.seg[data-k$=".fast"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg[data-k$=".frame"] button,.seg[data-k$=".cloth"] button,.seg[data-k$=".fast"] button{font-size:14px;min-height:46px}
