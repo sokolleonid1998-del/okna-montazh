@@ -2,7 +2,7 @@
 /* «Сокол» — калькуляторы откосов, подоконников и москитных сеток для монтажников окон ПВХ.
    Этап 1: все данные хранятся только в этом телефоне (localStorage). */
 {
-const VERSION='1.4.9';
+const VERSION='1.5.0';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rub=n=>Math.round(n||0).toLocaleString('ru-RU')+' ₽';
@@ -41,7 +41,7 @@ const NET_DEF={sup:'',tariff:'dealer',min:0.5,
 const TARIFF=[['dealer','Дилер'],['retail','Розница'],['galya','Галя'],['mont','Монтаж']];
 const DEF={
  start:120,fprof:180,sys_base:220,sys_cap:260,whip:3000,
- z_edge:50,
+ z_edge:50,z_edge_h:100,sillPlus:'1',   // запас наличника: вертикали / верх и низ, на сторону; sillPlus — предлагать подоконник = откос + 50 мм
  net:NET_DEF,   // москитные сетки под заказ у поставщика (по прайсу «Распил»)
  w_slope:650,w_sill:700,w_thr:600,w_demount:500,w_trip:800,w_mfab:400,w_minst:200,
  mode:'pct',markup:30,meter:900,sillPrice:'markup',
@@ -100,10 +100,12 @@ const itemByKey=k=>{const c=catalog();return [...c.mats,...c.works].find(x=>x.ke
 /* Раскрой отрезков по хлыстам длиной L: сначала самые длинные, каждый кладём в первый подходящий остаток. */
 const pack=(pcs,L)=>{const b=[];pcs.filter(p=>p>0).flatMap(p=>{const a=[];while(p>L){a.push(L);p-=L}if(p>0)a.push(p);return a}).sort((x,y)=>y-x).forEach(p=>{const i=b.findIndex(r=>r>=p);i<0?b.push(L-p):b[i]-=p});return b.length};
 /* Строки закупки: q — количество (ручное, если монтажник вписал своё), auto — расчётное, c — закупка, cl — цена клиенту. */
-function rowsBuilder(qo,k){const rows=[];
- const add=(key,n,auto,u,price,g,extra={})=>{const man=qo[key]!==undefined&&qo[key]!==''&&qo[key]!==null;const q=man?Math.max(0,+qo[key]||0):auto;
+function rowsBuilder(st,k){const rows=[],removed=[],qo=st.qty||{},rm=st.rm||{};
+ const add=(key,n,auto,u,price,g,extra={})=>{if(rm[key]){removed.push({key,n});return}const man=qo[key]!==undefined&&qo[key]!==''&&qo[key]!==null;const q=man?Math.max(0,+qo[key]||0):auto;
   const c=q*price;rows.push({key,n,auto,q,man,u,price,c,cl:extra.cl!==undefined?q*extra.cl:c*k,g,...extra})};
- return {rows,add}}
+ return {rows,add,removed}}
+/* Свои позиции, добавленные монтажником в расчёт (кнопка «+ Добавить материал»). */
+const addX=(st,add)=>(st.xm||[]).forEach(x=>add('x_'+x.id,x.n,1,x.u||'шт',+x.p||0,'o',{x:1}));
 /* Дополнительные работы из каталога: количество вписывается в расчёте, по умолчанию 0. */
 const extraWorks=wq=>P.wx.map(w=>({key:w.id,n:w.n,u:w.u||'шт',p:+w.p||0,q:Math.max(0,+(wq||{})[w.id]||0)}));
 
@@ -111,9 +113,9 @@ const extraWorks=wq=>P.wx.map(w=>({key:w.id,n:w.n,u:w.u||'шт',p:+w.p||0,q:Math
    what: both — откосы + подоконник, s3 — только откосы 3 стороны, s4 — откосы 4 стороны (окно), sill — только подоконник, none — без откосов и подоконника */
 const newS=()=>({type:'win',w:1400,h:1400,ww:1200,wh:1400,dw:700,dh:2100,door:'r',d:400,q:1,what:'both',
  mat:'sandwich',edge:'fprof',sill:(P.sills[0]||{}).id,sc:'',tc:'',sd:450,ov:50,thr:'0',thrId:(P.sills[0]||{}).id,td:200,
- zEdge:+P.z_edge,dem:'0',trip:'1',client:'',qty:{},wq:{}});
+ zEdge:+P.z_edge,zEdgeH:+P.z_edge_h,dem:'0',trip:'1',client:'',qty:{},wq:{}});
 const S=Object.assign(newS(),load('sokol-calc')||{});
-if(S.edge==='nal')S.edge='sys';if(!S.qty||typeof S.qty!=='object')S.qty={};if(!S.wq)S.wq={};
+if(S.edge==='nal')S.edge='sys';if(S.zEdgeH==null||S.zEdgeH==='')S.zEdgeH=+P.z_edge_h||100;if(P.z_edge_h==null)P.z_edge_h=100;if(P.sillPlus==null)P.sillPlus='1';if(!S.qty||typeof S.qty!=='object')S.qty={};if(!S.wq)S.wq={};
 if(!P.sills.some(x=>x.id===S.sill))S.sill=(P.sills[0]||{}).id;if(!P.sills.some(x=>x.id===S.thrId))S.thrId=(P.sills[0]||{}).id;
 
 const WHAT={win:[['both','Откосы + подоконник'],['s3','Откосы 3 стороны'],['s4','Откосы 4 стороны'],['sill','Только подоконник']],
@@ -140,20 +142,21 @@ function finish(r,works,wq,meterLine){
 function calcSlopes(s){
  const Q=Math.max(1,Math.round(+s.q||1)),D=+s.d||0,WH=+P.whip||3000,what=whatOk(s),sd=sides(s),bal=s.type==='bal';
  const slopes=what==='both'||what==='s3'||what==='s4',sill=what==='both'||what==='sill',thr=bal&&s.thr==='1';
- const ze=Math.max(0,+s.zEdge||0),k=1+(+P.markup||0)/100;
+ const ze=Math.max(0,+s.zEdge||0),zh=Math.max(0,s.zEdgeH===''||s.zEdgeH==null?+P.z_edge_h||0:+s.zEdgeH),k=1+(+P.markup||0)/100;
  const rep=a=>Array(Q).fill(a).flat(),tot=a=>a.reduce((x,y)=>x+y,0)/1000;
  const one=slopes?[...sd.top,...sd.vert,...sd.bottom].filter(p=>p>0):[];
  const vert=slopes?sd.vert.filter(p=>p>0):[];
  const len=tot(rep(one)),area=len*D/1000;
- const {rows,add}=rowsBuilder(s.qty||{},k);
- let tp=null,stM=0,eM=0;
+ const {rows,add,removed}=rowsBuilder(s,k);
+ let tp=null,stM=0,eM=0,cutMat=[],cutE=[],cutSt=[];
  if(slopes){
   tp=tierPrice(s.mat,D);
   add('mat',`${matn(s.mat)}, откос ${D} мм`,+len.toFixed(2),'п.м.',tp.p,'s',{dec:1});
+  cutMat=rep(one);
   const stPcs=rep([...sd.top,...sd.bottom].filter(p=>p>0).concat(vert)).concat(rep(vert.flatMap(()=>[D,D])));   // периметр + по глубине сверху и снизу
-  stM=tot(stPcs);
+  stM=tot(stPcs);cutSt=rep([...sd.top,...sd.bottom].filter(p=>p>0).concat(vert));const nd=vert.length*2*Q;if(nd>1)cutSt.push(...Array(Math.floor(nd/2)).fill(2*D));if(nd%2)cutSt.push(D);
   add('start',`${nm('start','Стартовый профиль')} ${num(WH/1000)} м`,pack(stPcs,WH),'хлыст',+P.start||0,'s');
-  if(s.edge!=='none'){const ePcs=rep(one.map(p=>p+2*ze)),e=pack(ePcs,WH);eM=tot(ePcs);
+  if(s.edge!=='none'){const ePcs=rep([...sd.vert.map(p=>p+2*ze),...sd.top.map(p=>p+2*zh),...sd.bottom.map(p=>p+2*zh)].filter(p=>p>2*Math.max(ze,zh))),e=pack(ePcs,WH);eM=tot(ePcs);cutE=ePcs;
    if(s.edge==='fprof')add('fprof',`${nm('fprof','F-профиль')} ${num(WH/1000)} м`,e,'хлыст',+P.fprof||0,'s');
    else{add('sys_base',`${nm('sys_base','Откосная система: основание')} ${num(WH/1000)} м`,e,'хлыст',+P.sys_base||0,'s');add('sys_cap',`${nm('sys_cap','Откосная система: крышка')} ${num(WH/1000)} м`,e,'хлыст',+P.sys_cap||0,'s')}}
  }
@@ -164,6 +167,7 @@ function calcSlopes(s){
   add('caps','Заглушки к подоконнику',Q,'компл.',+sx.cap||0,'o')}
  if(thr){const tx=sillById(s.thrId),w=pd(s.td);thrLen=sd.thrW*Q/1000;
   add('thr',`Порог ${sillName(tx)}${s.tc?' ('+s.tc+')':''}, ${w} мм`,+thrLen.toFixed(2),'п.м.',(+tx.buy||0)*w/1000,'o',{dec:1,...(P.sillPrice==='retail'&&+tx.ret?{cl:(+tx.ret)*w/1000}:{}),w})}
+ addX(s,add);
  const autoC={foam:Math.ceil(Q*((slopes?.5:0)+(sill?.25:0)+(thr?.25:0))),seal:(slopes||sill||thr)?Math.ceil(Q*.5):0,screw:slopes?Math.ceil(len/.3):0};
  P.cons.forEach(c=>add('c_'+c.id,c.n||'Расходник',c.a?autoC[c.a]||0:0,c.u||'шт',+c.p||0,'o',{cons:1}));
  const meter=P.mode==='meter'&&slopes;
@@ -177,7 +181,17 @@ function calcSlopes(s){
  const notes=[];
  if(slopes)notes.push(`Стартовый: ${num(stM,2)} м${s.edge!=='none'?`, ${s.edge==='sys'?'откосная система':'F-профиль'}: ${num(eM,2)} м с запасом`:''}. Раскрой по хлыстам ${num(WH/1000)} м.`);
  const sr=rows.find(x=>x.key==='sill');if(sr&&sr.w>(+sillById(s.sill).max||9999))notes.push(`⚠️ Ширина ${sr.w} мм больше максимальной у этой серии (${sillById(s.sill).max} мм).`);
- const r={rows,tp,len,area,sillLen,thrLen,slopes,sill,thr,Q,D,note:notes.join(' '),
+ /* Распил для бланка 1С: куски одинаковой длины сводятся в одну строку. */
+ const has=k=>rows.some(x=>x.key===k),grp=a=>{const m=new Map();a.forEach(p=>m.set(p,(m.get(p)||0)+1));return [...m].map(([l,q])=>[Math.round(l),q])},cut=[];
+ if(has('mat'))cut.push({n:`${matn(s.mat)} ${D} мм`,p:grp(cutMat)});
+ if(s.edge==='fprof'&&has('fprof'))cut.push({n:nm('fprof','F-профиль'),p:grp(cutE)});
+ if(s.edge==='sys'){if(has('sys_base'))cut.push({n:nm('sys_base','Откосная система: основание'),p:grp(cutE)});if(has('sys_cap'))cut.push({n:nm('sys_cap','Откосная система: крышка'),p:grp(cutE)})}
+ if(has('start'))cut.push({n:nm('start','Стартовый профиль'),p:grp(cutSt)});
+ const srow=rows.find(x=>x.key==='sill');if(srow)cut.push({n:`Подоконник ${sillName(sillById(s.sill))} ${srow.w} мм${s.sc?' ('+s.sc+')':''}`,p:[[Math.round(srow.L),Q]]});
+ if(has('caps'))cut.push({n:'Заглушка на подоконник',p:[['',rows.find(x=>x.key==='caps').q]]});
+ const trow=rows.find(x=>x.key==='thr');if(trow)cut.push({n:`Порог ${sillName(sillById(s.thrId))} ${trow.w} мм${s.tc?' ('+s.tc+')':''}`,p:[[Math.round(sd.thrW),Q]]});
+ rows.filter(x=>x.x&&x.q>0).forEach(x=>cut.push({n:x.n,p:[['',num(x.q,2)+' '+x.u]]}));
+ const r={rows,removed,cut,tp,len,area,sillLen,thrLen,slopes,sill,thr,Q,D,note:notes.join(' '),
   kpis:slopes?[[num(len,2),'п.м. откосов'],[num(area,2),'м² откосов'],[num(sillLen,2),'п.м. подоконника']]:[[num(sillLen,2),'п.м. подоконника'],[num(thrLen,2),'п.м. порога'],[Q,'проёмов']],
   title:`${sd.label}${slopes?`, откос ${D} мм`:''}: ${wh}${Q>1?' × '+Q:''}`};
  return finish(r,works,s.wq,meter?{n:`Откосы: ${matn(s.mat)}${s.edge==='fprof'?', F-профиль':s.edge==='sys'?', откосная система':''}`,q:num(len,2),u:'п.м.',c:P.meter*len}:null);
@@ -200,15 +214,15 @@ function netUnit(it){const N=P.net,dl=N.tariff==='dealer',f=byN(N.frames,it.fram
  return {a,m2,fx,p:Math.ceil((m2*a+fx)/10)*10}}
 const netName=it=>{const f=byN(P.net.frames,it.frame);return `Сетка ${+it.w||0}×${+it.h||0}, рамка ${String(it.frame).toLowerCase()}, ${String(it.cloth).toLowerCase()}${f.fix?', крепёж '+String(it.fast).toLowerCase():''}`};
 function calcNet(s){
- const k=1+(+P.markup||0)/100,{rows,add}=rowsBuilder(s.qty||{},k);let A=0;
+ const k=1+(+P.markup||0)/100,{rows,add,removed}=rowsBuilder(s,k);let A=0;
  s.items.forEach((it,i)=>{const u=netUnit(it),q=Math.max(1,Math.round(+it.q||1)),own=it.pp!==''&&it.pp!=null&&!isNaN(+it.pp);A+=u.a*q;add('n'+i,netName(it),q,'шт',own?+it.pp:u.p,'o')});
- const Qm=rows.reduce((a,x)=>a+x.q,0);
+ const Qm=rows.reduce((a,x)=>a+x.q,0);addX(s,add);
  const inst=s.inst!==''&&s.inst!=null&&!isNaN(+s.inst)?+s.inst:+P.w_minst||0;
  const works=[{n:nm('w_minst','Установка сетки'),q:Qm,u:'шт',c:Qm*inst}];
  if(s.trip==='1')works.push({n:nm('w_trip','Выезд'),q:1,u:'',c:+P.w_trip||0});
  const r={rows,Q:Qm,kpis:[[Qm,plural(Qm,'сетка','сетки','сеток')],[num(A,2),'м² всего'],[rub(Qm?sum(rows)/Qm:0),'средняя цена']],
   note:`Цена по тарифу «${(TARIFF.find(t=>t[0]===P.net.tariff)||[,''])[1]}»: (рамка + полотно) × площадь, не меньше ${num(P.net.min,2)} м², + крепёж; вверх до 10 ₽.`,
-  title:`Москитные сетки: ${Qm} шт`};
+  title:`Москитные сетки: ${Qm} шт`,removed};
  return finish(r,works,s.wq,null);
 }
 /* Текст заказа поставщику */
@@ -315,8 +329,8 @@ slopes(){const s=S,what=whatOk(s),bal=s.type==='bal',sl=['both','s3','s4'].inclu
  <div class="grid2">${sl?fld('d','Ширина откоса',s.d,'мм'):''}${fld('q','Таких проёмов',s.q,'шт')}</div>
  ${sl?`<p class="note" id="tierNote"></p>
  <span class="lbl">Материал откоса</span>${pics('mat',Object.keys(MATD).map(k=>[k,esc(matn(k)),'mat_'+k,k]),s.mat)}
- <span class="lbl">Окантовка</span>${pics('edge',[['fprof','F-профиль','fprof'],['sys','Откосная система','sys_cap','nal'],['none','Без окантовки','none','start']],s.edge)}
- ${s.edge!=='none'?`<div class="grid2">${fld('zEdge',(s.edge==='sys'?'Откосная система':'F-профиль')+': запас на каждую сторону',s.zEdge,'мм')}<div></div></div>`:''}
+ <span class="lbl">Наличник</span>${pics('edge',[['fprof','F-профиль','fprof'],['sys','Откосная система','sys_cap','nal'],['none','Без наличника','none','start']],s.edge)}
+ ${s.edge!=='none'?`<div class="grid2">${fld('zEdge','Запас вертикалей, на сторону',s.zEdge,'мм')}${fld('zEdgeH','Запас верха и низа, на сторону',s.zEdgeH,'мм')}</div>`:''}
  <p class="note">${s.edge==='sys'?'Откосная система из двух частей: основание и крышка. ':''}Стартовый профиль: по периметру проёма + куски по глубине откоса сверху и снизу каждого вертикального откоса.</p>`:''}
  ${si?`${sillSelect('sill',s.sill)}
  <div class="grid2">${fld('sd','Ширина (глубина)',s.sd,'мм')}${fld('ov',bal?'Заход в стену':'Заход с каждой стороны',s.ov,'мм')}</div>
@@ -325,7 +339,7 @@ slopes(){const s=S,what=whatOk(s),bal=s.type==='bal',sl=['both','s3','s4'].inclu
  <span class="lbl">Дополнительно</span>${sl?seg('dem',[['0','Без демонтажа'],['1','Демонтаж старых']],s.dem):''}${seg('trip',[['1','Выезд платный'],['0','Без выезда']],s.trip)}
  ${fld('client','Клиент или адрес (необязательно)',s.client,'','text')}
  <button class="btn alt w" id="newCalc">Очистить и начать заново</button>
- </div><div class="card" id="buy"></div>${extraCard(s.wq)}<div id="res"></div>`},
+ </div><div class="card" id="buy"></div><div class="card" id="cut"></div>${extraCard(s.wq)}<div id="res"></div>`},
 net(){const s=M;return `
  <div class="card"><svg class="pic" id="pic" role="img" aria-label="Схема москитной сетки"></svg><p class="note" style="text-align:center;margin:4px 0 0">Сетки заказываются готовыми${P.net.sup?' у '+esc(P.net.sup):' у поставщика'}, вы их ставите.</p></div>
  ${s.items.map((it,i)=>{const f=byN(P.net.frames,it.frame);return `<div class="card"><div class="mh"><b>Сетка ${i+1}</b>${s.items.length>1?`<button class="del" data-ndel="${i}" aria-label="Удалить сетку">×</button>`:''}</div>
@@ -352,8 +366,10 @@ more(){return card('',`<div class="list menu">${[['cat','Материалы и �
 settings(){return card('Как считать цену для клиента',`${seg('mode',[['pct','Наценка %'],['meter','Цена за п.м. откоса']],P.mode)}
  <div class="grid2">${fld('markup','Наценка на материалы',P.markup,'%')}${fld('meter','Откос клиенту (если «за п.м.»)',P.meter,'₽/п.м.')}</div>
  <p class="note">«Цена за п.м.» заменяет материал и профиль откоса одной ценой за погонный метр. На подоконник, расходники и сетки всё равно идёт наценка %.</p>
- <span class="lbl">Подоконник и порог клиенту</span>${seg('sillPrice',[['markup','Закупка + наценка'],['retail','Рекомендов. розница']],P.sillPrice)}`)
- +card('Профиль',`<div class="grid2">${fld('whip','Длина хлыста',P.whip,'мм')}${fld('z_edge','Запас на подрезку, на сторону',P.z_edge,'мм')}</div><p class="note">Запас по умолчанию для F-профиля и откосной системы. В расчёте его можно поменять.</p>`)
+ <span class="lbl">Подоконник и порог клиенту</span>${seg('sillPrice',[['markup','Закупка + наценка'],['retail','Рекомендов. розница']],P.sillPrice)}
+ <span class="lbl">Подсказка «подоконник = откос + 50 мм»</span>${seg('sillPlus',[['1','Предлагать'],['0','Не предлагать']],P.sillPlus)}
+ <p class="note">Когда меняете ширину откоса, приложение предложит поставить подоконник на 50 мм шире.</p>`)
+ +card('Профиль',`<div class="grid2">${fld('whip','Длина хлыста',P.whip,'мм')}${fld('z_edge','Запас вертикалей, на сторону',P.z_edge,'мм')}</div><div class="grid2">${fld('z_edge_h','Запас верха и низа, на сторону',P.z_edge_h,'мм')}<div></div></div><p class="note">Запас наличника (F-профиль или откосная система) по умолчанию. Верх и низ длиннее, потому что заходят на боковые. В расчёте можно поменять.</p>`)
  +`<p class="note">Цены материалов и работ — в «Ещё → Материалы и работы». Всё сохраняется сразу.</p><button class="btn alt w" id="reset">Вернуть все цены по умолчанию</button>`},
 cat(){const c=catalog(),list=catTab==='mat'?c.mats:c.works,cats=[...new Set(list.map(x=>x.cat))];
  return seg('ctab',[['mat','Материалы · '+c.mats.length],['work','Работы · '+c.works.length]],catTab)
@@ -397,11 +413,13 @@ function table(rows,head){return `<table>${rows.map(r=>`<tr><td>${esc(r.n)}</td>
 let buySig='',wSig='';
 /* Закупка: количество можно вписать своё. Пустое поле — считается автоматически. */
 function buyCard(r){
- const sig=r.rows.map(x=>x.key).join('|')+'|'+r.kpis.map(k=>k[1]).join();
+ const sig=r.rows.map(x=>x.key+x.n).join('|')+'|'+r.kpis.map(k=>k[1]).join()+'|'+(r.removed||[]).map(x=>x.key).join();
  if(sig!==buySig||!$('#buy').innerHTML){buySig=sig;
   $('#buy').innerHTML=`<h2>Материалы, закупка</h2><div class="kpis">${r.kpis.map((k,i)=>`<div><b id="k${i}"></b><span>${k[1]}</span></div>`).join('')}</div><p class="note" id="pnote"></p>
-  <div class="qt">${r.rows.map(x=>`<div class="qr" id="qr-${x.key}"><span class="qn">${esc(x.n)}<small class="sec" id="qp-${x.key}"></small></span><span class="in qi"><input data-q="${x.key}" type="number" inputmode="decimal" min="0" step="${x.dec?'0.01':'1'}" value="${x.man?esc(x.q):''}" placeholder="${x.auto}"><i>${esc(x.u)}</i></span><b class="qc sec" id="qc-${x.key}"></b></div>`).join('')}
-  <div class="qr sum"><span class="qn">Итого закупка</span><span></span><b class="sec" id="qtot"></b></div></div>
+  <div class="qt">${r.rows.map(x=>`<div class="qr" id="qr-${x.key}"><span class="qn">${esc(x.n)}<small class="sec" id="qp-${x.key}"></small></span><span class="in qi"><input data-q="${x.key}" type="number" inputmode="decimal" min="0" step="${x.dec?'0.01':'1'}" value="${x.man?esc(x.q):''}" placeholder="${x.auto}"><i>${esc(x.u)}</i></span><b class="qc sec" id="qc-${x.key}"></b>${/^n\d+$/.test(x.key)?'<span></span>':`<button class="qx" data-rm="${esc(x.key)}" aria-label="Убрать">×</button>`}</div>`).join('')}
+  <div class="qr sum"><span class="qn">Итого закупка</span><span></span><b class="sec" id="qtot"></b><span></span></div></div>
+  ${(r.removed||[]).length?`<p class="note">Убрано из расчёта: ${r.removed.map(x=>`<button class="chip" data-unrm="${esc(x.key)}">↺ ${esc(x.n)}</button>`).join(' ')}</p>`:''}
+  <button class="btn alt w" id="addMat">+ Добавить материал</button>
   <p class="note">Серым — расчётное количество. Впишите своё, если считаете иначе; очистите поле, чтобы вернуть расчёт.</p>`}
  r.rows.forEach(x=>{const row=$('#qr-'+x.key);if(!row)return;row.classList.toggle('man',x.man);row.classList.toggle('zero',!x.q);
   const inp=row.querySelector('input');inp.placeholder=x.auto;if(document.activeElement!==inp)inp.value=x.man?x.q:'';
@@ -417,9 +435,26 @@ const EYE_ON='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke
  EYE_OFF='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 function privUI(){document.body.classList.toggle('priv',PRIV);const e=$('#eye');e.innerHTML=PRIV?EYE_OFF:EYE_ON;e.classList.toggle('on',!PRIV)}
 const cur=()=>view.dataset.calc==='m'?M:S;
+/* Что можно добавить в расчёт: профили, расходники и свои позиции из «Материалы и работы». */
+const addMatOpts=()=>[['start','Стартовый профиль'],['fprof','F-профиль'],['sys_base','Откосная система: основание'],['sys_cap','Откосная система: крышка']].map(([k,d])=>({n:nm(k,d),u:'хлыст',p:+P[k]||0}))
+ .concat(P.cons.map(c=>({n:c.n||'Расходник',u:c.u||'шт',p:+c.p||0})));
+function sheetAddMat(){open(`<h3>Добавить материал</h3><div class="list">${addMatOpts().map((o,i)=>`<button class="item" data-addm="${i}"><span class="t"><b>${esc(o.n)}</b><span class="muted sec">${num(o.p,0)} ₽ / ${esc(o.u)}</span></span><span class="r">+</span></button>`).join('')}</div>
+ <span class="lbl">Своя позиция</span><label class="f"><span>Название</span><span class="in"><input id="xmN" type="text" placeholder="Например, уголок ПВХ"></span></label>
+ <div class="grid2"><label class="f"><span>Цена закупки за ед.</span><span class="in"><input id="xmP" type="number" inputmode="decimal" min="0"><i>₽</i></span></label><label class="f"><span>Единица</span><span class="in"><input id="xmU" type="text" value="шт"></span></label></div>
+ <button class="btn w" id="addOwn">Добавить</button><p class="note">Количество поменяете в списке материалов.</p>`)}
+/* Текст заявки на распил: как в бланке «Распил» — наименование, длина, количество. */
+function cutText(){const r=calcSlopes(S),L=[`Заявка на распил`,r.title];if(S.client)L.push('Клиент/адрес: '+S.client);L.push('');
+ r.cut.forEach(c=>c.p.forEach(([l,q],j)=>L.push(`${j?'   ':c.n+': '}${l?l+' мм — ':''}${q} шт`.replace(/ шт шт$/,' шт'))));
+ if(PR.name||PR.phone)L.push('',[PR.name,PR.phone].filter(Boolean).join(', '));return L.join('\n')}
+/* Подсказка: подоконник на 50 мм шире откоса. Выключается в «Ещё → Настройки». */
+let sillSug=0;
+function sillSuggest(){if(P.sillPlus==='0'||view.dataset.calc!=='s')return;const w=whatOk(S);if(w!=='both')return;const d=+S.d||0;if(!d)return;const v=d+50;if(+S.sd===v)return;sillSug=v;
+ open(`<h3>Поменять подоконник?</h3><p>Откос ${d} мм. Поставить подоконник <b>${v} мм</b> (откос + 50 мм)? Сейчас ${+S.sd||0} мм.</p><div class="btns"><button class="btn alt" id="sillNo">Оставить ${+S.sd||0}</button><button class="btn" id="sillYes">Да, ${v} мм</button></div><p class="note">Отключить подсказку: «Ещё → Настройки».</p>`)}
 function upd(){
  const isS=view.dataset.calc==='s',st=cur(),r=isS?calcSlopes(S):calcNet(M);last=r;lastType=isS?'s':'m';store(isS?'sokol-calc':'sokol-net',st);
  buyCard(r);
+ const cc=$('#cut');if(cc)cc.innerHTML=r.cut&&r.cut.length?`<h2>Распил <span class="muted">для бланка 1С</span></h2><table class="cut"><tr><th>Наименование</th><th>Длина</th><th>Кол-во</th></tr>${r.cut.map(c=>c.p.map(([l,q],j)=>`<tr${j?' class="cont"':''}><td>${j?'':esc(c.n)}</td><td>${l}</td><td>${q}</td></tr>`).join('')).join('')}</table>
+  <button class="btn w" id="cutOrder">Заявка на распил</button><p class="note">Длины в мм. Наличник: вертикали + ${num(+S.zEdge||0)} мм на сторону, верх и низ + ${num(+S.zEdgeH||0)} мм. Стартовый: в размер проёма + куски по глубине откоса (по два в одном отрезке).</p>`:'<p class="muted">Нечего пилить</p>';
  if(!isS)document.querySelectorAll('[data-kbe]').forEach(b=>{const ty=b.dataset.kbe;b.querySelector('small').textContent=+M.fw&&+M.fh?`${(+M.fw)-P.net.kbe[ty]}×${(+M.fh)-P.net.kbe.h}`:''});
  if(!isS)M.items.forEach((it,i)=>{const e=$('#nu-'+i);if(e){const u=netUnit(it),pin=document.getElementById(`f-items.${i}.pp`);if(pin)pin.placeholder=u.p;const own=it.pp!==''&&it.pp!=null;e.textContent=(own?`Своя цена ${rub(+it.pp)}. По прайсу было бы `:'По прайсу: ')+`${rub(u.p)} за шт — ${num(u.m2,0)} ₽/м² × ${num(u.a,2)} м²${u.fx?` + крепёж ${rub(u.fx)}`:''}`;$(`#qr-n${i}`)?.classList.toggle('man',own)}});
  extraWorks(st.wq).forEach(w=>{const e=document.getElementById('wc-'+w.key);if(e)e.textContent=rub(w.q*w.p)});
@@ -443,7 +478,7 @@ function drawS(){
  const X=x=>dl?W-x:x;
  const wx0=dl?dw:0,dx0=dl?0:ww;
  const dd=sl?Math.max(60,(+s.d||0)*.5):0,ov=+s.ov||0,sh=si?Math.max(70,(+s.sd||0)*.28):0,thh=th?Math.max(50,(+s.td||0)*.28):0,fs=Math.max(W,H)/16,sw=W/300;
- const pad=W*.05+ov,X0=-dd-pad,Y0=-dd-fs*1.6,VW=W+2*dd+2*pad,VH=Math.max(wh+(si?sh+fs*1.5:0),H+thh+(th?fs*1.4:0)+(sl?dd*0:0))+dd+fs*1.6+fs*.6;
+ const pad=W*.05+ov,X0=-dd-pad-fs*2.6,Y0=-dd-fs*2,VW=W+2*dd+2*pad+fs*5.2,VH=Math.max(wh+(si?sh+fs*1.5:0),H+thh+(th?fs*1.4:0)+(sl?dd*0:0))+dd+fs*2+fs*.6;
  let slp='';
  if(sl){const bot=what==='s4'&&!bal;
   const path=bal?`M${X(0)},${wh} L${X(0)},0 L${X(W)},0 L${X(W)},${dh} M${X(ww)},${wh} L${X(ww)},${dh}`:`M0,${wh} L0,0 L${ww},0 L${ww},${wh}${bot?' Z':''}`;
@@ -456,9 +491,9 @@ function drawS(){
  ${si?`<rect x="${sillX}" y="${wh}" width="${sillW}" height="${sh}" fill="${sc}" stroke="#9aa6b6" stroke-width="${sw}"/>
  <text x="${wx0+ww/2}" y="${wh+sh+fs*1.1}" font-size="${fs*.75}" text-anchor="middle" fill="var(--mute)">подоконник ${bal?(+s.ww||0)+ov:(+s.w||0)+2*ov}×${+s.sd||0}</text>`:''}
  ${th?`<rect x="${dx0}" y="${dh}" width="${dw}" height="${thh}" fill="#d9c8a8" stroke="#9aa6b6" stroke-width="${sw}"/><text x="${dx0+dw/2}" y="${dh+thh+fs*1.1}" font-size="${fs*.75}" text-anchor="middle" fill="var(--mute)">порог ${+s.dw||0}×${+s.td||0}</text>`:''}
- <text x="${W/2}" y="${-dd-fs*.4}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="var(--ink)">${bal?(+s.ww||0)+(+s.dw||0):+s.w||0} мм</text>
- <text x="${wx0+ww/2}" y="${wh/2}" font-size="${fs*.9}" font-weight="700" text-anchor="middle" fill="#123">${bal?+s.wh||0:+s.h||0}</text>
- ${bal?`<text x="${dx0+dw/2}" y="${dh/2}" font-size="${fs*.9}" font-weight="700" text-anchor="middle" fill="#123">${+s.dh||0}</text>`:''}`;
+ ${dimH(0,W,-dd-fs*.7,`Ш=${bal?(+s.ww||0)+(+s.dw||0):+s.w||0}`,fs)}
+ ${dimV(0,wh,(dl?W+dd+fs*.7:-dd-fs*2.2),`Н=${bal?+s.wh||0:+s.h||0}`,fs)}
+ ${bal?dimV(0,dh,(dl?-dd-fs*2.2:W+dd+fs*.7),`Н=${+s.dh||0}`,fs):''}`;
 }
 
 /* Размерные линии с засечками: подпись привязана к стороне, которую меряем. */
@@ -532,6 +567,14 @@ document.addEventListener('click',e=>{
  if(t.id==='showEst'){sheetEst();return}
  if(t.id==='estTxt'){sheetText(estText(last),'Смета текстом');return}
  if(t.id==='saveCalc'){const st=cur();HIST.unshift({ts:Date.now(),type:lastType,s:clone(st),title:last.title,client:st.client,total:Math.round(last.total),profit:Math.round(last.profit)});HIST.length=Math.min(HIST.length,100);saveHist();toast('Расчёт сохранён в «Мои расчёты»');return}
+ const rmb=t.closest('[data-rm]');if(rmb){const st=cur(),k=rmb.dataset.rm;if(k.startsWith('x_'))st.xm=(st.xm||[]).filter(x=>'x_'+x.id!==k);else{st.rm=st.rm||{};st.rm[k]=1}delete (st.qty||{})[k];upd();toast('Позиция убрана');return}
+ const urb=t.closest('[data-unrm]');if(urb){const st=cur();delete (st.rm||{})[urb.dataset.unrm];upd();return}
+ if(t.id==='addMat'){sheetAddMat();return}
+ const am=t.closest('[data-addm]');if(am){const o=addMatOpts()[+am.dataset.addm];const st=cur();st.xm=st.xm||[];st.xm.push({id:uid(),n:o.n,u:o.u,p:o.p});close();upd();toast('Добавлено: '+o.n);return}
+ if(t.id==='addOwn'){const n=$('#xmN').value.trim();if(!n){toast('Впишите название');return}const st=cur();st.xm=st.xm||[];st.xm.push({id:uid(),n,u:$('#xmU').value.trim()||'шт',p:+String($('#xmP').value).replace(',','.')||0});close();upd();toast('Добавлено: '+n);return}
+ if(t.id==='cutOrder'){sheetText(cutText(),'Заявка на распил');return}
+ if(t.id==='sillYes'){S.sd=sillSug;close();render(true);toast('Подоконник '+sillSug+' мм');return}
+ if(t.id==='sillNo'){close();return}
  if(t.id==='newCalc'){if(view.dataset.calc==='m')Object.assign(M,newM());else Object.assign(S,newS());render();toast('Поля сброшены');return}
  if(t.id==='addNet'){const p=M.items[M.items.length-1];M.items.push({...newNet(),frame:p.frame,cloth:p.cloth,fast:p.fast});M.qty={};render(true);return}
  const nd=t.closest('[data-ndel]');if(nd){M.items.splice(+nd.dataset.ndel,1);M.qty={};render(true);return}
@@ -561,7 +604,7 @@ document.addEventListener('click',e=>{
  if(t.id==='shareMsg'){navigator.share({text:$('#msg').value}).catch(()=>{});return}
  if(t.id==='doInstall'&&installEvt){installEvt.prompt();installEvt=null;return}
 });
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset.photo&&t.files&&t.files[0])savePhoto(t.dataset.photo,t.files[0])});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.k==='d'&&view.dataset.calc==='s')sillSuggest();if(t.dataset.photo&&t.files&&t.files[0])savePhoto(t.dataset.photo,t.files[0])});
 sh.addEventListener('input',e=>{if(e.target.id==='msg')msgLinks();if(e.target.id==='decQ'){const q=e.target.value.trim().toLowerCase();sh.querySelectorAll('[data-dec]').forEach(b=>b.hidden=!!q&&!b.dataset.s.includes(q));sh.querySelectorAll('[data-sg]').forEach(g=>g.hidden=![...g.querySelectorAll('[data-dec]')].some(b=>!b.hidden));sh.querySelectorAll('.dgb').forEach(h=>{let n=h.nextElementSibling,vis=false;while(n&&!n.classList.contains('dgb')){if(!n.hidden)vis=true;n=n.nextElementSibling}h.hidden=!vis})}});
 const numv=t=>t.value===''?0:+String(t.value).replace(',','.')||0;
 view.addEventListener('input',e=>{const t=e.target,c=view.dataset.calc;

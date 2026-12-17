@@ -182,7 +182,7 @@ nav .plus span{width:50px;height:50px;border:0;box-shadow:0 4px 12px #ff6b2c55}
 .seg button{min-height:52px;padding:8px 10px;line-height:1.2;text-align:center;display:flex;align-items:center;justify-content:center}
 /* закупка с редактируемым количеством */
 .qt{display:flex;flex-direction:column}
-.qr{display:grid;grid-template-columns:minmax(0,1fr) 104px 74px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.qr{display:grid;grid-template-columns:minmax(0,1fr) 88px 64px 26px;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .qr .qn small{display:block;color:var(--mute);font-size:12px}
 .qr .qi{border-radius:10px}
 .qr .qi input{min-height:38px;padding:6px 4px 6px 8px;font-size:15px}
@@ -241,3 +241,11 @@ details.kbe .grid2{margin-top:8px}
 .dec .sw{width:28px;height:28px}
 .dec.on{border-color:var(--pri);background:var(--soft)}
 .dec[hidden],.dgs[hidden],.dgb[hidden]{display:none}
+
+.qx{width:26px;height:26px;border-radius:50%;border:0;background:var(--soft);color:var(--mute);font-size:17px;line-height:1;padding:0;display:grid;place-items:center}
+.chip{border:1.5px solid var(--line);background:var(--card);border-radius:99px;padding:4px 10px;font:inherit;font-size:13px;color:var(--ink);margin:2px 0}
+table.cut{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:10px}
+table.cut th{text-align:left;color:var(--mute);font-weight:600;font-size:13px;padding:4px 0;border-bottom:1px solid var(--line)}
+table.cut td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+table.cut td:nth-child(n+2),table.cut th:nth-child(n+2){text-align:right;width:64px;font-variant-numeric:tabular-nums}
+table.cut tr.cont td{border-top:0;padding-top:0}
