@@ -269,3 +269,11 @@ table.cut tr.cont td{border-top:0;padding-top:0}
 .mzadd input{position:absolute;opacity:0;width:1px;height:1px}
 .mzfull{width:100%;border-radius:12px;display:block;background:#fff}
 .mzc .item .t{font-size:14px}
+
+/* v1.7: КП на окна */
+.kplogo{width:84px;height:84px;border-radius:16px;overflow:hidden;margin-bottom:4px}
+.kplogo img,.kplogo svg{width:100%;height:100%;object-fit:contain;display:block}
+.pics button .muted{font-size:12px}
+.pwrap .paper{transform-origin:0 0}
+#wsk svg{width:100%;height:auto;max-height:300px}
+.wi .sk{background:#fff}
