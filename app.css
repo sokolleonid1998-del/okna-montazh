@@ -249,3 +249,23 @@ table.cut th{text-align:left;color:var(--mute);font-weight:600;font-size:13px;pa
 table.cut td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
 table.cut td:nth-child(n+2),table.cut th:nth-child(n+2){text-align:right;width:64px;font-variant-numeric:tabular-nums}
 table.cut tr.cont td{border-top:0;padding-top:0}
+
+/* v1.6: заказы, клиенты, замеры */
+.stD{background:var(--soft);color:var(--mute)}
+#view .dsearch{top:-4px;margin-bottom:12px}
+.cbt{margin-top:4px}.cbt .btn{min-height:44px;font-size:14px}
+.tile.wide{gap:12px}.tile.wide>span:last-child{flex:1}
+.ph.mzic{width:96px;height:70px;background:var(--soft)}
+.ph.mzt{width:76px;height:57px;flex:none;border-radius:10px;background:#fbfaf4}
+.steps3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.steps3 div{background:var(--soft);border-radius:14px;padding:10px;font-size:13px;color:var(--mute);line-height:1.3}
+.steps3 b{display:block;font-size:22px;color:var(--pri);margin-bottom:4px}
+.mzps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 4px}
+.mzp{display:flex;flex-direction:column;gap:4px}
+.mzimg{border:0;padding:0;border-radius:12px;overflow:hidden;aspect-ratio:4/3;background:#fbfaf4}
+.mzimg img{width:100%;height:100%;object-fit:cover;display:block}
+.lnk{border:0;background:none;color:var(--pri);font-size:13px;padding:2px 0;text-align:left}
+.mzadd{border:2px dashed var(--line);border-radius:12px;aspect-ratio:4/3;display:grid;place-items:center;text-align:center;color:var(--pri);font-weight:700;font-size:14px;position:relative;padding:6px;cursor:pointer}
+.mzadd input{position:absolute;opacity:0;width:1px;height:1px}
+.mzfull{width:100%;border-radius:12px;display:block;background:#fff}
+.mzc .item .t{font-size:14px}
