@@ -2,7 +2,7 @@
 /* «Сокол» — калькуляторы откосов, подоконников и москитных сеток для монтажников окон ПВХ.
    Этап 1: все данные хранятся только в этом телефоне (localStorage). */
 {
-const VERSION='1.5.3';
+const VERSION='1.6.0';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rub=n=>Math.round(n||0).toLocaleString('ru-RU')+' ₽';
@@ -275,7 +275,7 @@ function render(keep){
  $('#ttl').textContent=scr==='item'&&curItem?(curItem.work?'Работа':'Материал'):TITLES[scr];$('#back').hidden=!stack.length;$('#eye').hidden=!['slopes','net'].includes(scr);privUI();
  document.querySelectorAll('#nav [data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
  view.dataset.calc=CALC[scr]||'';
- buySig='';wSig='';view.innerHTML=SCREENS[scr]();view.scrollTop=keep?y:0;
+ buySig='';wSig='';view.innerHTML=SCREENS[scr]();view.scrollTop=keep?y:0;hyd(view);
  if(scr==='slopes'||scr==='net')upd();
 }
 const card=(h,b,cls='')=>`<div class="card ${cls}">${h?`<h2>${h}</h2>`:''}${b}</div>`;
@@ -314,7 +314,11 @@ const sillSelect=(k,v)=>{const x=sillById(v),c=k==='sill'?S.sc:S.tc,d=decOf(x.id
  <div class="sillph" id="sp-${k}">${sillPh(v)}</div>`};
 const sillPh=id=>{const x=sillById(id);return `${PH['sill_'+x.id]?`<img alt="" src="${PH['sill_'+x.id]}">`:''}<span class="note">${esc(x.col||'')}</span>`};
 const tiles=sheet=>`<div class="tiles"><button class="tile" ${sheet?'data-new="slopes"':'data-go="slopes"'}><span class="ph tl">${ART.sill_w}</span><b>Откосы и подоконник</b>${sheet?'':'<span class="muted">Окно, балконный блок</span>'}</button>
- <button class="tile" ${sheet?'data-new="net"':'data-go="net"'}><span class="ph tl">${ART.net}</span><b>Москитная сетка</b>${sheet?'':'<span class="muted">Рамка, полотно, крепления</span>'}</button></div>`;
+ <button class="tile" ${sheet?'data-new="net"':'data-go="net"'}><span class="ph tl">${ART.net}</span><b>Москитная сетка</b>${sheet?'':'<span class="muted">Рамка, полотно, крепления</span>'}</button>
+ <button class="tile wide" ${sheet?'data-newmz=""':'data-go="meas"'}><span class="ph tl mzic">${MZ_ART}</span><span><b>${sheet?'Замер окон на просчёт':'Окна: замер на просчёт'}</b><br><span class="muted">${sheet?'Фото листка менеджеру':'Фото листка → менеджер → КП'}</span></span></button>
+ ${sheet?'<button class="tile wide" data-neword=""><span class="ph tl mzic">'+ORD_ART+'</span><span><b>Новый заказ</b><br><span class="muted">Клиент, дата монтажа, сумма</span></span></button>':''}</div>`;
+const MZ_ART='<svg viewBox="0 0 96 70"><rect x="10" y="6" width="76" height="58" rx="4" fill="#fbfaf4" stroke="#c9c3b0"/><path d="M10 18h76M10 30h76M10 42h76M10 54h76M22 6v58M34 6v58M46 6v58M58 6v58M70 6v58" stroke="#d7e3f2" stroke-width=".8"/><rect x="28" y="16" width="38" height="40" fill="none" stroke="#1f3fae" stroke-width="2"/><path d="M47 16v40M28 16l19 20M47 16 28 36" stroke="#1f3fae" stroke-width="1.6" fill="none"/><text x="38" y="13" font-size="7" fill="#1f3fae">1440</text></svg>';
+const ORD_ART='<svg viewBox="0 0 96 70"><rect x="24" y="10" width="48" height="50" rx="6" fill="#fff" stroke="#1f5eff" stroke-width="3"/><path d="M24 24h48M36 4v12M60 4v12" stroke="#1f5eff" stroke-width="3" stroke-linecap="round"/><circle cx="48" cy="42" r="6" fill="#ff6b2c"/></svg>';
 const extraCard=wq=>P.wx.length?`<div class="card"><h2>Дополнительные работы</h2><div class="qt">${extraWorks(wq).map(w=>`<div class="qr"><span class="qn">${esc(w.n)}<small>${num(w.p,0)} ₽/${esc(w.u)}</small></span><span class="in qi"><input data-w="${esc(w.key)}" type="number" inputmode="decimal" min="0" value="${w.q||''}" placeholder="0"><i>${esc(w.u)}</i></span><b class="qc" id="wc-${esc(w.key)}">${rub(w.q*w.p)}</b></div>`).join('')}</div><p class="note">Впишите количество, и работа попадёт в смету. Список работ — в «Ещё → Материалы и работы».</p></div>`:'';
 
 const SCREENS={
@@ -364,8 +368,6 @@ net(){const s=M;return `
  ${fld('client','Клиент или адрес (необязательно)',s.client,'','text')}
  <div class="btns"><button class="btn alt" id="newCalc">Очистить</button><button class="btn" id="netOrder">Заказать сетки</button></div></div>
  <div class="card" id="buy"></div>${extraCard(s.wq)}<div id="res"></div>`},
-orders(){return soon('<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>','Заказы — в следующем этапе','Список заказов и календарь монтажей появятся вместе с сервером и входом по телефону. Пока сохраняйте расчёты на вкладке «Расчёт».')},
-clients(){return soon('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>','Клиенты — в следующем этапе','Карточки клиентов с телефоном и адресом появятся вместе с заказами. Сейчас имя клиента можно вписать прямо в расчёт.')},
 more(){return card('',`<div class="list menu">${[['cat','Материалы и работы','Фото, названия, размеры, цены, поставщики'],['answers','Готовые ответы клиентам','Какой подоконник, какой откос, оплата'],['settings','Наценка и настройки','Наценка %, цена за п.м., хлыст, запас'],['profile','Профиль',esc(PR.name||'Имя и телефон для сметы')],['install','Установить на телефон','Иконка на главном экране, работает без интернета']].map(([s,t,d])=>`<button class="item" data-go="${s}"><span class="t"><b>${t}</b><span class="muted">${d}</span></span><span class="chev">›</span></button>`).join('')}</div>`)
  +`<p class="note">Все цены, фото и расчёты хранятся только в этом браузере на этом телефоне. Если очистить данные браузера, они пропадут.</p><p class="note">Версия ${VERSION}</p>`},
 settings(){return card('Как считать цену для клиента',`${seg('mode',[['pct','Наценка %'],['meter','Цена за п.м. откоса']],P.mode)}
@@ -542,7 +544,7 @@ const ov=$('#ov'),sh=$('#sh');
 const open=h=>{sh.innerHTML='<div class="grab"></div>'+h;ov.hidden=false};
 const close=()=>{ov.hidden=true};
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
-function sheetNew(){open(`<h3>Новый расчёт</h3>${tiles(true)}`)}
+function sheetNew(){open(`<h3>Создать</h3>${tiles(true)}`)}
 
 /* Фото: уменьшаем до 600 px по большей стороне, чтобы помещалось в память браузера. */
 function savePhoto(key,file){const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
@@ -641,6 +643,207 @@ function showUpdate(v){if($('#upd'))return;const b=document.createElement('butto
  b.onclick=async()=>{b.textContent='Обновляю…';try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.reload()};
  $('#app').prepend(b)}
 if(location.protocol==='https:'){checkVersion();addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()})}
+
+/* ---------- v1.6: заказы, клиенты, замеры с фото ----------
+   Всё хранится только в этом телефоне: заказы и клиенты — в localStorage, фото замеров — в IndexedDB (там больше места). */
+const CLI=load('sokol-clients')||[];
+const ORD=load('sokol-orders')||[];
+const MZ=load('sokol-meas')||[];
+const saveCli=()=>store('sokol-clients',CLI),saveOrd=()=>store('sokol-orders',ORD),saveMz=()=>store('sokol-meas',MZ);
+const OST=[['zamer','Замер','st0'],['agree','Согласование','st1'],['mont','Монтаж','st2'],['done','Готово','st3']];
+const ost=k=>OST.find(x=>x[0]===k)||OST[0];
+const MST={draft:['Не отправлен','stD'],wait:['На просчёте','st1'],ready:['Расчёт готов','st3'],sent:['КП отправлено','st0']};
+const MON=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+const MONS=['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const pdate=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const dshort=s=>{if(!s)return '';const d=pdate(s);return d.getDate()+' '+MONS[d.getMonth()]};
+const dts=ts=>{const d=new Date(ts);return d.getDate()+' '+MONS[d.getMonth()]};
+const cliById=id=>CLI.find(c=>c.id===id);
+const cliName=id=>(cliById(id)||{}).name||'Без имени';
+const digits=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===11&&d[0]==='8')d='7'+d.slice(1);if(d.length===10)d='7'+d;return d};
+const cliOrders=id=>ORD.filter(o=>o.cid===id),cliMz=id=>MZ.filter(m=>m.cid===id);
+/* Клиент по имени: если такой уже есть — берём его, иначе создаём. Телефон и адрес дописываем, если они новые. */
+function cliResolve(name,phone,addr,cid){name=String(name||'').trim();phone=String(phone||'').trim();addr=String(addr||'').trim();if(!name&&!phone)return '';
+ let c=cid&&cliById(cid);if(c&&name&&c.name.trim().toLowerCase()!==name.toLowerCase())c=null;
+ if(!c&&name)c=CLI.find(x=>x.name.trim().toLowerCase()===name.toLowerCase());
+ if(!c&&phone)c=CLI.find(x=>digits(x.phone)&&digits(x.phone)===digits(phone));
+ if(!c){c={id:uid(),name:name||phone,phone:'',addr:'',note:'',ts:Date.now()};CLI.unshift(c)}
+ if(phone)c.phone=phone;if(addr)c.addr=addr;saveCli();return c.id}
+const cliList=()=>`<datalist id="cliL">${CLI.map(c=>`<option value="${esc(c.name)}">`).join('')}</datalist>`;
+
+/* ---------- фото в IndexedDB ---------- */
+const IDB=(()=>{let p;const db=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('sokol',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+ const tx=(m,f)=>db().then(d=>new Promise((res,rej)=>{const t=d.transaction('f',m),q=f(t.objectStore('f'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}));
+ return{get:k=>tx('readonly',s=>s.get(k)),put:(k,v)=>tx('readwrite',s=>s.put(v,k)),del:k=>tx('readwrite',s=>s.delete(k))}})();
+const BLOB={},URLS={};
+const fileOf=k=>BLOB[k]?BLOB[k]:IDB.get(k).then(v=>{if(v)BLOB[k]=v;return v});
+/* Картинки с data-idb подгружаем после отрисовки. */
+function hyd(root){root.querySelectorAll('[data-idb]').forEach(el=>{const k=el.dataset.idb;
+ const set=u=>{if(el.tagName==='IMG')el.src=u;else el.href=u};
+ if(URLS[k]){set(URLS[k]);return}
+ Promise.resolve(fileOf(k)).then(b=>{if(!b)return;URLS[k]=URLS[k]||URL.createObjectURL(b.blob||b);set(URLS[k])}).catch(()=>{})})}
+function dropFile(k){delete BLOB[k];if(URLS[k]){URL.revokeObjectURL(URLS[k]);delete URLS[k]}IDB.del(k).catch(()=>{})}
+/* Фото листка с замером: до 1600 px по большей стороне — цифры остаются читаемыми. */
+function shrink(file,max=1600){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
+ im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(),'image/jpeg',.82)};
+ im.onerror=()=>{URL.revokeObjectURL(u);rej()};im.src=u})}
+
+/* ---------- состояние экранов ---------- */
+let ordView='list',ordFilt='all',calM=null,calSel=iso(new Date()),cliQ='',curO=null,curC=null,curM=null;
+const newOrder=o=>Object.assign({id:uid(),cid:'',name:'',phone:'',addr:'',date:iso(new Date()),time:'',what:'',sum:'',status:'zamer',note:'',calc:null,ts:Date.now()},o||{});
+function editOrder(o){const c=o.cid&&cliById(o.cid);curO=clone(o);if(c){curO.name=c.name;curO.phone=c.phone;curO.addr=c.addr}go('order')}
+function editMz(m){curM=m;go('mz')}
+function newMz(cid){const c=cid&&cliById(cid);const m={id:uid(),cid:cid||'',name:c?c.name:'',phone:c?c.phone:'',addr:c?c.addr:'',photos:[],mont:'1',slopes:'1',sills:'0',comment:'',status:'draft',ts:Date.now(),sent:0,kp:null};MZ.unshift(m);saveMz();editMz(m)}
+const isEmptyMz=m=>m.status==='draft'&&!m.photos.length&&!m.name&&!m.phone&&!m.comment;
+function cleanMz(){for(let i=MZ.length-1;i>=0;i--)if(isEmptyMz(MZ[i])&&MZ[i]!==curM)MZ.splice(i,1);saveMz()}
+
+const ordSort=a=>a.slice().sort((x,y)=>{const dx=x.status==='done',dy=y.status==='done';if(dx!==dy)return dx?1:-1;
+ const kx=(x.date||'9999')+(x.time||''),ky=(y.date||'9999')+(y.time||'');return dx?ky.localeCompare(kx):kx.localeCompare(ky)});
+const ordRow=o=>{const s=ost(o.status),d=o.date&&pdate(o.date);return `<button class="item" data-ord="${esc(o.id)}"><span class="date">${d?`${d.getDate()}<small>${MONS[d.getMonth()]}</small>`:'—'}</span>
+ <span class="t"><b>${esc(o.cid?cliName(o.cid):(o.name||'Без имени'))}</b><span class="muted">${esc([o.time,o.what].filter(Boolean).join(' · ')||'Без описания')}</span><br><span class="st ${s[2]}">${s[1]}</span></span>
+ <span class="r">${+o.sum?rub(+o.sum):'—'}</span></button>`};
+const mzThumb=m=>m.photos[0]?`<span class="ph mzt"><img alt="" data-idb="${esc(m.photos[0])}"></span>`:`<span class="ph mzt">${PLACEHOLDER}</span>`;
+const mzBadge=m=>{const s=MST[m.status]||MST.draft;return `<span class="st ${s[1]}">${s[0]}${m.kp&&m.kp.no&&m.status!=='wait'?' · КП № '+esc(m.kp.no):''}</span>`};
+const mzRow=m=>`<button class="item" data-mz="${esc(m.id)}">${mzThumb(m)}<span class="t"><b>${esc(m.cid?cliName(m.cid):(m.name||'Клиент не указан'))}</b><span class="muted">${dts(m.sent||m.ts)} · фото: ${m.photos.length}</span><br>${mzBadge(m)}</span><span class="chev">›</span></button>`;
+const callBtns=(phone,addr)=>{const d=digits(phone);return (d||addr)?`<div class="btns3 cbt">${d?`<a class="btn alt" href="tel:+${d}">Позвонить</a><a class="btn wa" href="https://wa.me/${d}" target="_blank" rel="noopener">WhatsApp</a>`:''}${addr?`<a class="btn alt" href="https://yandex.ru/maps/?text=${encodeURIComponent(addr)}" target="_blank" rel="noopener">На карте</a>`:''}</div>`:''};
+const efld=(k,l,v,t='text',ph='',extra='')=>`<label class="f"><span>${l}</span><span class="in"><input data-e="${k}" type="${t}" value="${esc(v)}" ${ph?`placeholder="${esc(ph)}"`:''} ${t==='number'?'inputmode="decimal" min="0"':''} ${extra}>${t==='number'?'<i>₽</i>':''}</span></label>`;
+const eseg=(k,opts,v)=>`<div class="seg" data-e2="${k}">${opts.map(([a,l])=>`<button type="button" data-v="${esc(a)}" class="${a==v?'on':''}">${l}</button>`).join('')}</div>`;
+
+function calendar(){const t=new Date(),m=calM||new Date(t.getFullYear(),t.getMonth(),1),first=(m.getDay()+6)%7,start=new Date(m.getFullYear(),m.getMonth(),1-first),today=iso(t);
+ const by={};ORD.forEach(o=>{if(o.date)(by[o.date]=by[o.date]||[]).push(o)});
+ let cells='';for(let i=0;i<42;i++){const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),k=iso(d),n=(by[k]||[]).length;
+  if(i===35&&d.getMonth()!==m.getMonth())break;
+  cells+=`<button data-day="${k}" class="${d.getMonth()!==m.getMonth()?'o ':''}${k===today?'td ':''}${k===calSel?'sel':''}">${d.getDate()}${n?`<i>${'<b></b>'.repeat(Math.min(3,n))}</i>`:''}</button>`}
+ const list=ordSort(by[calSel]||[]);
+ return `<div class="card"><div class="mh"><button data-calm="-1" aria-label="Прошлый месяц">‹</button><b>${MON[m.getMonth()][0].toUpperCase()+MON[m.getMonth()].slice(1)} ${m.getFullYear()}</b><button data-calm="1" aria-label="Следующий месяц">›</button></div>
+ <div class="cal">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<span class="h">${x}</span>`).join('')}${cells}</div></div>
+ ${card(esc(dshort(calSel)),list.length?`<div class="list">${list.map(ordRow).join('')}</div>`:'<p class="muted" style="margin:0">На этот день заказов нет.</p>')}
+ <button class="btn w" data-neword="${calSel}">+ Заказ на ${esc(dshort(calSel))}</button>`}
+
+Object.assign(TITLES,{order:'Заказ',client:'Клиент',meas:'Окна · замеры',mz:'Замер'});
+Object.assign(SCREENS,{
+orders(){const cnt=k=>ORD.filter(o=>o.status===k).length;
+ const head=`<div class="seg" data-ov>${[['list','Список'],['cal','Календарь']].map(([a,l])=>`<button type="button" data-ov="${a}" class="${a===ordView?'on':''}">${l}</button>`).join('')}</div>`;
+ if(ordView==='cal')return head+calendar();
+ const list=ordSort(ordFilt==='all'?ORD:ORD.filter(o=>o.status===ordFilt));
+ return head+`<div class="chips"><button data-of="all" class="${ordFilt==='all'?'on':''}">Все · ${ORD.length}</button>${OST.map(([k,l])=>`<button data-of="${k}" class="${ordFilt===k?'on':''}">${l} · ${cnt(k)}</button>`).join('')}</div>
+ ${list.length?card('',`<div class="list">${list.map(ordRow).join('')}</div>`):card('',`<p class="muted" style="margin:0">${ORD.length?'Заказов с таким статусом нет.':'Заказов пока нет. Добавьте первый: клиент, дата монтажа, что делаем и сумма. Сумму можно взять из сохранённого расчёта.'}</p>`)}
+ <button class="btn w" data-neword="">+ Новый заказ</button>`},
+order(){const o=curO;if(!o)return '<p class="muted">Заказ не найден</p>';const isNew=!ORD.some(x=>x.id===o.id);
+ return `${cliList()}<div class="card">${efld('name','Клиент',o.name,'text','Имя или организация','list="cliL" autocomplete="off"')}
+ <div class="grid2">${efld('phone','Телефон',o.phone,'tel','+7')}${efld('addr','Адрес',o.addr,'text','Улица, дом')}</div>${callBtns(o.phone,o.addr)}</div>
+ <div class="card"><div class="grid2"><label class="f"><span>Дата монтажа</span><span class="in"><input data-e="date" type="date" value="${esc(o.date)}"></span></label><label class="f"><span>Время</span><span class="in"><input data-e="time" type="time" value="${esc(o.time)}"></span></label></div>
+ ${efld('what','Что делаем',o.what,'text','Откосы 3 окна, подоконники')}
+ ${efld('sum','Сумма для клиента',o.sum,'number','0')}
+ <button class="btn alt w" id="ordCalc" style="margin-bottom:12px">${o.calc?'Заменить расчёт':'Взять сумму из сохранённого расчёта'}</button>
+ ${o.calc?`<div class="item" style="padding-top:0"><span class="t"><b>Расчёт: ${esc(o.calc.title)}</b><span class="muted">${rub(o.calc.total)}</span></span><button class="btn alt" id="ordCalcOpen" style="min-height:40px">Открыть</button></div>`:''}
+ <span class="lbl">Статус</span>${eseg('status',OST.map(x=>[x[0],x[1]]),o.status)}
+ <span class="lbl">Заметка</span><textarea data-e="note" style="min-height:90px" placeholder="Этаж, домофон, что взять с собой">${esc(o.note)}</textarea>
+ <div class="btns">${isNew?'<span></span>':'<button class="btn alt danger" id="ordDel">Удалить</button>'}<button class="btn" id="ordSave">Сохранить</button></div></div>`},
+clients(){const q=cliQ.trim().toLowerCase(),list=CLI.filter(c=>!q||[c.name,c.phone,c.addr].join(' ').toLowerCase().includes(q)||digits(c.phone).includes(q.replace(/\D/g,'')||'@'));
+ return `<input class="dsearch" id="cliQ" type="search" placeholder="Поиск по имени, телефону, адресу" value="${esc(cliQ)}" autocomplete="off">
+ <div id="cliRes">${cliRows(list)}</div><button class="btn w" id="cliNew">+ Новый клиент</button>
+ <p class="note">Клиенты добавляются сами, когда вы сохраняете заказ или замер с именем клиента.</p>`},
+client(){const c=curC&&cliById(curC);if(!c)return '<p class="muted">Клиент не найден</p>';const os=ordSort(cliOrders(c.id)),ms=cliMz(c.id);
+ return `<div class="card"><div class="item" style="padding-top:0;border:0"><span class="ava">${esc((c.name||'?').trim()[0]||'?').toUpperCase()}</span><span class="t"><b style="font-size:18px">${esc(c.name)}</b><span class="muted">${esc(c.phone||'Телефон не указан')}</span></span></div>
+ ${callBtns(c.phone,c.addr)}</div>
+ <div class="card">${efld('name','Имя или организация',c.name)}<div class="grid2">${efld('phone','Телефон',c.phone,'tel','+7')}${efld('addr','Адрес',c.addr)}</div>
+ <span class="lbl">Заметка</span><textarea data-e="note" style="min-height:80px" placeholder="Например: звонить после 18:00">${esc(c.note)}</textarea><p class="note">Изменения сохраняются сразу.</p></div>
+ ${card('Заказы · '+os.length,os.length?`<div class="list">${os.map(ordRow).join('')}</div>`:'<p class="muted" style="margin:0">Заказов пока нет.</p>')}
+ ${ms.length?card('Замеры · '+ms.length,`<div class="list">${ms.map(mzRow).join('')}</div>`):''}
+ <div class="btns"><button class="btn" data-neword="" data-cid="${esc(c.id)}">+ Заказ</button><button class="btn alt" data-newmz="${esc(c.id)}">+ Замер на просчёт</button></div>
+ <button class="btn alt danger w" id="cliDel" style="margin-top:8px">Удалить клиента</button>`},
+meas(){cleanMz();return `<div class="card"><div class="steps3"><div><b>1</b>Фото замера с листка</div><div><b>2</b>Менеджер считает и шлёт КП</div><div><b>3</b>Отмечаете «Расчёт пришёл» и отправляете клиенту</div></div></div>
+ <button class="btn w" data-newmz="">+ Новый замер на просчёт</button>
+ ${card('Мои замеры',MZ.length?`<div class="list">${MZ.map(mzRow).join('')}</div>`:'<p class="muted" style="margin:0">Замеров пока нет. Сфотографируйте листок с размерами и отправьте менеджеру.</p>','mzc')}`},
+mz(){const m=curM;if(!m||!MZ.includes(m))return '<p class="muted">Замер не найден</p>';
+ const ph=m.photos.map((k,i)=>`<div class="mzp"><button class="mzimg" data-mzview="${esc(k)}"><img alt="Фото ${i+1}" data-idb="${esc(k)}"></button>${m.status==='draft'?`<button class="lnk" data-mzrm="${i}">Фото ${i+1} · убрать</button>`:''}</div>`).join('');
+ if(m.status==='draft')return `${cliList()}<div class="card">${efld('name','Клиент',m.name,'text','Имя клиента','list="cliL" autocomplete="off"')}
+ <div class="grid2">${efld('phone','Телефон',m.phone,'tel','+7')}${efld('addr','Адрес',m.addr)}</div>
+ <span class="lbl">Фото замера</span><div class="mzps">${ph}<label class="mzadd"><input type="file" accept="image/*" multiple data-mzadd="1">+ Фото листка</label></div>
+ <p class="note">Можно снять камерой или выбрать из галереи, сразу несколько.</p>
+ <span class="lbl">Что ещё посчитать</span>${eseg('mont',[['1','С монтажом'],['0','Без монтажа']],m.mont)}${eseg('slopes',[['1','Откосы'],['0','Без откосов']],m.slopes)}${eseg('sills',[['1','Подоконники'],['0','Без подоконников']],m.sills)}
+ <span class="lbl">Комментарий для менеджера</span><textarea data-e="comment" style="min-height:100px" placeholder="2 окна в зале, верх П/О. Монтаж и откосы.">${esc(m.comment)}</textarea>
+ <button class="btn w" id="mzSend" style="margin-top:12px">Отправить на просчёт</button>
+ <p class="note">Откроется выбор мессенджера: фото и текст уйдут менеджеру одним сообщением. Замер сохраняется в телефоне сразу.</p>
+ <button class="btn alt danger w" id="mzDel">Удалить замер</button></div>`;
+ const k=m.kp||{},opts=[m.mont==='1'?'с монтажом':'без монтажа',m.slopes==='1'?'откосы':'без откосов',m.sills==='1'?'подоконники':'без подоконников'].join(', ');
+ return `<div class="card">${mzBadge(m)}<h2 style="margin:8px 0 2px">${esc(m.cid?cliName(m.cid):(m.name||'Клиент не указан'))}</h2><p class="muted" style="margin:0 0 10px">Отправлено ${dts(m.sent||m.ts)} · ${opts}</p>
+ ${m.comment?`<p style="margin:0 0 10px;white-space:pre-line">${esc(m.comment)}</p>`:''}<div class="mzps">${ph}</div>
+ <button class="btn alt w" id="mzResend" style="margin-top:10px">Отправить менеджеру ещё раз</button></div>
+ ${m.status==='wait'?`<div class="card"><h2>Ждём расчёт</h2><p class="muted" style="margin:0 0 12px">Менеджер получил фото. Когда он пришлёт КП в мессенджер, нажмите кнопку ниже и впишите номер КП и сумму.</p><button class="btn w" id="mzReady">Расчёт пришёл</button></div>`
+ :`<div class="card est"><h2>Расчёт от менеджера</h2><p style="margin:0 0 6px">${k.no?'КП № '+esc(k.no):'КП'}${k.date?' от '+esc(pdate(k.date).toLocaleDateString('ru-RU')):''}${k.file?` · <a data-idb="${esc(k.file)}" download="${esc(k.fname||'КП')}" target="_blank" style="color:#9cc4ff">${esc(k.fname||'файл')}</a>`:''}</p>
+ ${+k.buy?`<p class="sec" style="margin:0 0 6px">Закупка: <b>${rub(+k.buy)}</b></p>`:''}${+k.client?`<p style="margin:0 0 6px">Клиенту: <b>${rub(+k.client)}</b></p>`:''}
+ <div class="btns"><button class="btn alt" id="mzReady">Изменить</button>${m.status==='ready'?'<button class="btn" id="mzSent">КП отправлено клиенту</button>':'<button class="btn" id="mzOrder">Создать заказ</button>'}</div>
+ ${m.status==='ready'?'<button class="btn alt w" id="mzOrder" style="margin-top:8px">Создать заказ</button>':''}</div>`}
+ <button class="btn alt danger w" id="mzDel">Удалить замер</button>`}
+});
+const cliRows=list=>list.length?card('',`<div class="list">${list.map(c=>{const n=cliOrders(c.id).length;return `<button class="item" data-cli="${esc(c.id)}"><span class="ava">${esc((c.name||'?').trim()[0]||'?').toUpperCase()}</span><span class="t"><b>${esc(c.name)}</b><span class="muted">${esc(c.phone||c.addr||'')}</span></span><span class="muted">${n?n+' зак.':''}</span></button>`}).join('')}</div>`)
+ :card('',`<p class="muted" style="margin:0">${CLI.length?'Никого не нашли.':'Клиентов пока нет.'}</p>`);
+
+/* Текст для менеджера: клиент, что считать, комментарий. */
+function mzText(m){const c=m.cid&&cliById(m.cid);return ['Замер на просчёт',`Клиент: ${c?c.name:(m.name||'—')}`,(c?c.phone:m.phone)?`Телефон: ${c?c.phone:m.phone}`:'',(c?c.addr:m.addr)?`Адрес: ${c?c.addr:m.addr}`:'',
+ `Посчитать: ${[m.mont==='1'?'с монтажом':'без монтажа',m.slopes==='1'?'откосы':'без откосов',m.sills==='1'?'подоконники':'без подоконников'].join(', ')}`,m.comment?'Комментарий: '+m.comment:'',`Фото: ${m.photos.length}`,
+ PR.name||PR.phone?'\n'+[PR.name,PR.phone].filter(Boolean).join(', '):''].filter(Boolean).join('\n')}
+/* Отправка: фото + текст через «Поделиться» телефона. Если телефон не умеет делиться файлами — копируем текст. */
+function mzShare(m){const fs=m.photos.map((k,i)=>{const b=BLOB[k];return b?new File([b],`zamer-${i+1}.jpg`,{type:'image/jpeg'}):null});const txt=mzText(m);
+ const mark=()=>{if(m.status==='draft'){m.status='wait';m.sent=Date.now()}saveMz();render()};
+ if(fs.length&&fs.every(Boolean)&&navigator.canShare&&navigator.canShare({files:fs})){navigator.share({files:fs,text:txt,title:'Замер на просчёт'}).then(()=>{mark();toast('Отправлено, ждём расчёт')}).catch(e=>{if(e&&e.name==='AbortError')return;mark();sheetText(txt,'Текст для менеджера')});return}
+ mark();sheetText(txt,'Текст для менеджера');setTimeout(()=>{const n=document.createElement('p');n.className='note';n.textContent=m.photos.length?'Этот телефон не умеет отправлять фото из приложения. Отправьте текст, а фото приложите из галереи.':'';sh.append(n)},0)}
+function sheetReady(m){const k=m.kp||{};open(`<h3>Расчёт от менеджера</h3><div class="grid2"><label class="f"><span>Номер КП</span><span class="in"><input id="kpNo" type="text" value="${esc(k.no||'')}" placeholder="460"></span></label><label class="f"><span>Дата КП</span><span class="in"><input id="kpDate" type="date" value="${esc(k.date||iso(new Date()))}"></span></label></div>
+ <div class="grid2"><label class="f"><span>Закупка (от менеджера)</span><span class="in"><input id="kpBuy" type="number" inputmode="decimal" min="0" value="${esc(k.buy||'')}"><i>₽</i></span></label><label class="f"><span>Цена клиенту</span><span class="in"><input id="kpCli" type="number" inputmode="decimal" min="0" value="${esc(k.client||'')}"><i>₽</i></span></label></div>
+ <label class="btn alt w upl" style="margin-bottom:8px">${k.file?'Заменить файл КП':'Прикрепить файл КП (PDF или фото)'}<input type="file" accept="application/pdf,image/*" id="kpFile"></label><p class="note" id="kpFn">${k.fname?'Файл: '+esc(k.fname):'Необязательно. Файл хранится в телефоне.'}</p>
+ <button class="btn w" id="kpSave">Сохранить</button>`)}
+let kpPick=null;
+
+document.addEventListener('click',e=>{const t=e.target;
+ const ovb=t.closest('[data-ov]');if(ovb&&ovb.dataset.ov){ordView=ovb.dataset.ov;render();return}
+ const of=t.closest('[data-of]');if(of){ordFilt=of.dataset.of;render();return}
+ const cm=t.closest('[data-calm]');if(cm){const b=calM||new Date(new Date().getFullYear(),new Date().getMonth(),1);calM=new Date(b.getFullYear(),b.getMonth()+ +cm.dataset.calm,1);render(true);return}
+ const dy=t.closest('[data-day]');if(dy){calSel=dy.dataset.day;const d=pdate(calSel),b=calM||new Date();if(d.getMonth()!==b.getMonth()||d.getFullYear()!==b.getFullYear())calM=new Date(d.getFullYear(),d.getMonth(),1);render(true);return}
+ const no=t.closest('[data-neword]');if(no){close();const c=no.dataset.cid&&cliById(no.dataset.cid);curO=newOrder({date:no.dataset.neword||iso(new Date())});if(c)Object.assign(curO,{cid:c.id,name:c.name,phone:c.phone,addr:c.addr});go('order');return}
+ const ob=t.closest('[data-ord]');if(ob){const o=ORD.find(x=>x.id===ob.dataset.ord);if(o)editOrder(o);return}
+ const e2=t.closest('.seg[data-e2] button');if(e2){const k=e2.parentElement.dataset.e2,v=e2.dataset.v;e2.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===e2));
+  const scr=stack[stack.length-1];if(scr==='order'&&curO)curO[k]=v;else if(scr==='mz'&&curM){curM[k]=v;saveMz()}return}
+ if(t.id==='ordSave'){const o=curO;o.cid=cliResolve(o.name,o.phone,o.addr,o.cid);const keep={...o};delete keep.name;delete keep.phone;delete keep.addr;if(!o.cid){keep.name=o.name}
+  const i=ORD.findIndex(x=>x.id===o.id);if(i<0)ORD.push(keep);else ORD[i]=keep;saveOrd();calSel=o.date||calSel;if(o.date){const d=pdate(o.date);calM=new Date(d.getFullYear(),d.getMonth(),1)}stack.pop();render();toast('Заказ сохранён');return}
+ if(t.id==='ordDel'){if(!confirm('Удалить этот заказ?'))return;const i=ORD.findIndex(x=>x.id===curO.id);if(i>=0)ORD.splice(i,1);saveOrd();stack.pop();render();toast('Заказ удалён');return}
+ if(t.id==='ordCalc'){if(!HIST.length){toast('Сохранённых расчётов нет. Посчитайте и нажмите «Сохранить».');return}
+  open(`<h3>Какой расчёт взять?</h3><div class="list">${HIST.map((h,i)=>`<button class="item" data-ohist="${i}"><span class="t"><b>${esc(h.client||h.title)}</b><span class="muted">${h.client?esc(h.title)+' · ':''}${dstr(h.ts)}</span></span><span class="r">${rub(h.total)}</span></button>`).join('')}</div>`);return}
+ const oh=t.closest('[data-ohist]');if(oh&&curO){const h=HIST[+oh.dataset.ohist];curO.calc={type:h.type,s:clone(h.s),title:h.title,total:h.total};curO.sum=h.total;if(!curO.what)curO.what=h.title;if(!curO.name&&h.client)curO.name=h.client;close();render(true);toast('Сумма из расчёта: '+rub(h.total));return}
+ if(t.id==='ordCalcOpen'&&curO&&curO.calc){const h=curO.calc;tab='home';if(h.type==='m'){Object.assign(M,newM(),clone(h.s));stack=['net']}else{const hs=clone(h.s);zFix(hs);Object.assign(S,newS(),hs);stack=['slopes']}render();toast('Расчёт открыт, цены — из текущего прайса');return}
+ const cb=t.closest('[data-cli]');if(cb){curC=cb.dataset.cli;go('client');return}
+ if(t.id==='cliNew'){const c={id:uid(),name:'Новый клиент',phone:'',addr:'',note:'',ts:Date.now()};CLI.unshift(c);saveCli();curC=c.id;go('client');setTimeout(()=>{const i=view.querySelector('[data-e=name]');if(i){i.focus();i.select()}},50);return}
+ if(t.id==='cliDel'){const c=cliById(curC);if(!c)return;if(cliOrders(c.id).length||cliMz(c.id).length){toast('Сначала удалите заказы и замеры этого клиента');return}if(!confirm(`Удалить клиента «${c.name}»?`))return;CLI.splice(CLI.indexOf(c),1);saveCli();stack.pop();render();toast('Клиент удалён');return}
+ const nm2=t.closest('[data-newmz]');if(nm2){close();newMz(nm2.dataset.newmz);return}
+ const mb=t.closest('[data-mz]');if(mb){const m=MZ.find(x=>x.id===mb.dataset.mz);if(m)editMz(m);return}
+ const mr=t.closest('[data-mzrm]');if(mr&&curM){const k=curM.photos.splice(+mr.dataset.mzrm,1)[0];dropFile(k);saveMz();render(true);return}
+ const mv=t.closest('[data-mzview]');if(mv){open(`<img class="mzfull" alt="Фото замера" data-idb="${esc(mv.dataset.mzview)}">`);hyd(sh);return}
+ if(t.id==='mzSend'&&curM){const m=curM;if(!m.photos.length&&!m.comment.trim()){toast('Добавьте фото листка или комментарий');return}if(!(m.name||'').trim()){toast('Впишите имя клиента');return}
+  m.cid=cliResolve(m.name,m.phone,m.addr,m.cid);saveMz();mzShare(m);return}
+ if(t.id==='mzResend'&&curM){mzShare(curM);return}
+ if(t.id==='mzReady'&&curM){kpPick=null;sheetReady(curM);return}
+ if(t.id==='kpSave'&&curM){const m=curM,k=m.kp||{};k.no=$('#kpNo').value.trim();k.date=$('#kpDate').value;k.buy=$('#kpBuy').value;k.client=$('#kpCli').value;
+  const fin=()=>{m.kp=k;if(m.status==='wait')m.status='ready';saveMz();close();render();toast('Расчёт сохранён')};
+  if(kpPick){const key='kp_'+m.id+'_'+Date.now(),f=kpPick;IDB.put(key,f).then(()=>{if(k.file)dropFile(k.file);k.file=key;k.fname=f.name||'КП';BLOB[key]=f;fin()}).catch(()=>toast('Не удалось сохранить файл: мало памяти'));return}
+  fin();return}
+ if(t.id==='mzSent'&&curM){curM.status='sent';saveMz();render();toast('Отмечено: КП отправлено клиенту');return}
+ if(t.id==='mzOrder'&&curM){const m=curM,c=m.cid&&cliById(m.cid);curO=newOrder({status:'agree',what:'Окна'+(m.kp&&m.kp.no?', КП № '+m.kp.no:''),sum:(m.kp&&+m.kp.client)||''});if(c)Object.assign(curO,{cid:c.id,name:c.name,phone:c.phone,addr:c.addr});go('order');return}
+ if(t.id==='mzDel'&&curM){if(!confirm('Удалить этот замер вместе с фото?'))return;const m=curM;m.photos.forEach(dropFile);if(m.kp&&m.kp.file)dropFile(m.kp.file);MZ.splice(MZ.indexOf(m),1);saveMz();curM=null;stack.pop();render();toast('Замер удалён');return}
+});
+view.addEventListener('input',e=>{const t=e.target,k=t.dataset.e;
+ if(t.id==='cliQ'){cliQ=t.value;const q=cliQ.trim().toLowerCase();$('#cliRes').innerHTML=cliRows(CLI.filter(c=>!q||[c.name,c.phone,c.addr].join(' ').toLowerCase().includes(q)||(q.replace(/\D/g,'')&&digits(c.phone).includes(q.replace(/\D/g,'')))));return}
+ if(!k)return;const scr=stack[stack.length-1];
+ if(scr==='order'&&curO){curO[k]=t.value;if(k==='name'){const c=CLI.find(x=>x.name.trim().toLowerCase()===t.value.trim().toLowerCase());if(c){const p=view.querySelector('[data-e=phone]'),a=view.querySelector('[data-e=addr]');if(p&&!p.value){p.value=c.phone;curO.phone=c.phone}if(a&&!a.value){a.value=c.addr;curO.addr=c.addr}}}}
+ else if(scr==='client'){const c=cliById(curC);if(c){c[k]=t.value;saveCli()}}
+ else if(scr==='mz'&&curM){curM[k]=t.value;if(k==='name'){const c=CLI.find(x=>x.name.trim().toLowerCase()===t.value.trim().toLowerCase());if(c){const p=view.querySelector('[data-e=phone]'),a=view.querySelector('[data-e=addr]');if(p&&!p.value){p.value=c.phone;curM.phone=c.phone}if(a&&!a.value){a.value=c.addr;curM.addr=c.addr}}}saveMz()}
+});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.mzadd&&t.files&&t.files.length&&curM){const m=curM,fl=[...t.files];toast('Сохраняю фото…');
+  (async()=>{for(const f of fl){try{const b=await shrink(f),key='mz_'+uid();await IDB.put(key,b);BLOB[key]=b;m.photos.push(key)}catch(err){toast('Не удалось сохранить фото');break}}saveMz();render(true);toast(fl.length>1?'Фото добавлены':'Фото добавлено')})();t.value='';return}
+ if(t.id==='kpFile'&&t.files&&t.files[0]){kpPick=t.files[0];const n=$('#kpFn');if(n)n.textContent='Файл: '+kpPick.name}
+});
 
 render();
 }
