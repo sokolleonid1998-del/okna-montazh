@@ -177,3 +177,20 @@ nav .plus span{width:50px;height:50px;border:0;box-shadow:0 4px 12px #ff6b2c55}
 .grid2{align-items:end}
 .f>span:first-child{line-height:1.25}
 .pics{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* v1.2: кнопки выбора — две колонки одинакового размера */
+.seg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.seg button{min-height:52px;padding:8px 10px;line-height:1.2;text-align:center;display:flex;align-items:center;justify-content:center}
+/* закупка с редактируемым количеством */
+.qt{display:flex;flex-direction:column}
+.qr{display:grid;grid-template-columns:minmax(0,1fr) 104px 74px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.qr .qn small{display:block;color:var(--mute);font-size:12px}
+.qr .qi{border-radius:10px}
+.qr .qi input{min-height:38px;padding:6px 4px 6px 8px;font-size:15px}
+.qr .qi input::placeholder{color:var(--ink);opacity:.45}
+.qr.man .qi{border-color:var(--acc);background:#ff6b2c14}
+.qr.zero{opacity:.55}
+.qr .qc{text-align:right;white-space:nowrap}
+.qr.sum{border-bottom:0;font-weight:700}
+.sub{border:1.5px solid var(--line);border-radius:14px;padding:10px 10px 2px;margin-bottom:10px}
+.sub .btn{min-height:40px;margin-bottom:10px}
+.in select{appearance:auto}
